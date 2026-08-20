@@ -28,6 +28,7 @@ MATCHED_FILE_SUFFIX = "_尺寸图片已匹配"
 DEFAULT_IMAGE_ROOT = Path(r"D:\NAS_download")
 FALLBACK_IMAGE_ROOT = Path(r"D:\oss")
 DEFAULT_MISSING_IMAGE_SKCS_PATH = DEFAULT_INPUT_DIR / "缺少图片的SKC.txt"
+DEFAULT_MISSING_IMAGE_DETAILS_PATH = Path(__file__).resolve().parent / "缺图明细.txt"
 RUG_MATERIAL = "印花地毯"
 KITCHEN_MAT_MATERIAL = "仿羊绒厨房垫"
 OUTDOOR_MAT_MATERIAL = "三明治户外垫"
@@ -49,6 +50,27 @@ IMAGE_COLUMNS = [
     "其他图片 URL8",
     "样本图片 URL",
 ]
+
+KITCHEN_MAT_IMAGE_NAMES = {
+    "主图片 URL": "20X32+20X48厨房垫",
+    "其他图片 URL1": "封面图2X5厨房 / 2X5厨房",
+    "其他图片 URL2": "封面图2X3门口 / 2X3门口",
+    "其他图片 URL3": "2X5走廊",
+    "其他图片 URL4": "120X170单椅",
+    "其他图片 URL5": "2X5尺寸白底图 / 白底图2X5 / 2X5白底图",
+    "样本图片 URL": "样本图片 / SWATCH / SWITCH / SWICH",
+}
+
+OUTDOOR_MAT_IMAGE_NAMES = {
+    "主图片 URL": "5X7户外庭院",
+    "其他图片 URL1": "白底图5X7",
+    "其他图片 URL2": "3X5户外门口",
+    "其他图片 URL3": "2.5X8户外走廊",
+    "其他图片 URL4": "封面图5X7客厅",
+    "其他图片 URL5": "120X170单椅",
+    "其他图片 URL6": "5X7卧室",
+    "样本图片 URL": "样本图片 / SWATCH / SWITCH / SWICH",
+}
 
 
 def normalize_text(value: object) -> str:
@@ -249,6 +271,71 @@ def value_at(values: list[str], index: int) -> str:
     return values[index] if index < len(values) else ""
 
 
+def required_rug_image_names(size: str) -> dict[str, str]:
+    """返回印花地毯指定尺寸各图片列期望的图片名称。"""
+    names = {"样本图片 URL": "特殊尺寸的样本图片"}
+    if size == "2X3":
+        names.update({
+            "主图片 URL": "2X3门口 / 2X3玄关 / 2X3主图片",
+            "其他图片 URL1": "2X3白底图",
+            "其他图片 URL2": "5X7或120X170主图片1",
+            "其他图片 URL3": "5X7或120X170其他图片1",
+            "其他图片 URL4": "5X7或120X170其他图片2",
+            "其他图片 URL5": "2X5主图片1",
+            "其他图片 URL6": "2X5其他图片1",
+        })
+    elif size in {"2X5", "2X6", "2X7"}:
+        names.update({
+            "主图片 URL": f"{size}主图片",
+            "其他图片 URL1": "2X5其他图片1",
+            "其他图片 URL2": f"{size}白底图 / 2X5白底图",
+            "其他图片 URL3": "5X7或120X170主图片1",
+            "其他图片 URL4": "5X7或120X170其他图片1",
+            "其他图片 URL5": "5X7或120X170其他图片2",
+            "其他图片 URL6": "2X3门口 / 2X3玄关 / 2X3主图片",
+        })
+    elif size in {"5X7", "8X10"}:
+        names.update({
+            "主图片 URL": "5X7或120X170主图片1",
+            "其他图片 URL1": "5X7或120X170其他图片1",
+            "其他图片 URL2": "5X7或120X170其他图片2",
+            "其他图片 URL3": "5X7白底图",
+            "其他图片 URL4": "2X5主图片1",
+            "其他图片 URL5": "2X5其他图片1",
+            "其他图片 URL6": "2X3门口 / 2X3玄关 / 2X3主图片",
+        })
+    else:
+        names["主图片 URL"] = f"{size}主图片"
+    return names
+
+
+def collect_missing_images(
+    skc: str,
+    material: str,
+    size: str,
+    values: dict[str, str],
+) -> list[dict[str, str]]:
+    """收集一个 SKC 当前尺寸按规则应有但未匹配到的图片。"""
+    if material == KITCHEN_MAT_MATERIAL:
+        required_names = KITCHEN_MAT_IMAGE_NAMES
+    elif material == OUTDOOR_MAT_MATERIAL:
+        required_names = OUTDOOR_MAT_IMAGE_NAMES
+    else:
+        required_names = required_rug_image_names(size)
+
+    return [
+        {
+            "skc": skc,
+            "material": material,
+            "size": size,
+            "target_column": target_column,
+            "required_image": required_image,
+        }
+        for target_column, required_image in required_names.items()
+        if not normalize_text(values.get(target_column, ""))
+    ]
+
+
 def image_values_for_size(size: str, pool: dict[str, object]) -> dict[str, str]:
     """生成某个商品尺寸应写入的图片列，规则与 set_excel.py 保持一致。"""
     main_57 = pool["main_57"]
@@ -323,6 +410,7 @@ def match_rug_images(
 
     processed_skcs: list[str] = []
     missing_image_skcs: list[str] = []
+    missing_image_details: list[dict[str, str]] = []
     skipped_skcs: dict[str, str] = {}
     matched_rows = 0
 
@@ -342,6 +430,12 @@ def match_rug_images(
         image_data_path, checked_paths = find_image_data_path(image_root, skc)
         if image_data_path is None:
             missing_image_skcs.append(skc)
+            for row_index in skc_rows.index:
+                size = normalize_size(target_df.at[row_index, "size_text"])
+                if size:
+                    missing_image_details.extend(
+                        collect_missing_images(skc, material, size, {})
+                    )
             skipped_skcs[skc] = (
                 "图片数据文件不存在，已检查："
                 + "；".join(str(path) for path in checked_paths)
@@ -354,6 +448,12 @@ def match_rug_images(
                 image_df["SKC"].map(normalize_text) == skc
             ].copy()
         if image_df.empty:
+            for row_index in skc_rows.index:
+                size = normalize_size(target_df.at[row_index, "size_text"])
+                if size:
+                    missing_image_details.extend(
+                        collect_missing_images(skc, material, size, {})
+                    )
             skipped_skcs[skc] = "图片数据文件中没有该 SKC 的记录"
             continue
 
@@ -371,13 +471,15 @@ def match_rug_images(
             size = normalize_size(target_df.at[row_index, "size_text"])
             if not size:
                 continue
-            target_df.loc[row_index, IMAGE_COLUMNS] = ""
-            assign_urls(
-                target_df,
-                row_index,
+            values = (
                 image_values_for_size(size, pool)
                 if material == RUG_MATERIAL
-                else fixed_values,
+                else fixed_values
+            )
+            target_df.loc[row_index, IMAGE_COLUMNS] = ""
+            assign_urls(target_df, row_index, values)
+            missing_image_details.extend(
+                collect_missing_images(skc, material, size, values)
             )
             matched_rows += 1
         processed_skcs.append(skc)
@@ -388,6 +490,7 @@ def match_rug_images(
         "output_path": output_path,
         "processed_skcs": processed_skcs,
         "missing_image_skcs": missing_image_skcs,
+        "missing_image_details": missing_image_details,
         "skipped_skcs": skipped_skcs,
         "matched_rows": matched_rows,
     }
@@ -430,6 +533,12 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         default=DEFAULT_MISSING_IMAGE_SKCS_PATH,
         help="缺少图片数据文件的 SKC 文本清单路径",
+    )
+    parser.add_argument(
+        "--missing-image-details-output",
+        type=Path,
+        default=DEFAULT_MISSING_IMAGE_DETAILS_PATH,
+        help="按 SKC 记录缺少的具体图片名称的文本报告路径",
     )
     return parser.parse_args()
 
@@ -486,6 +595,7 @@ def main() -> None:
     succeeded_files = []
     failed_files = []
     missing_image_skcs: list[str] = []
+    missing_image_details: list[dict[str, str]] = []
     for file_index, input_path in enumerate(input_files, start=1):
         print(
             f"\n========== 处理 [{file_index}/{len(input_files)}]："
@@ -506,6 +616,7 @@ def main() -> None:
         else:
             succeeded_files.append(Path(result["output_path"]))
             missing_image_skcs.extend(result["missing_image_skcs"])
+            missing_image_details.extend(result["missing_image_details"])
             print_result(result)
 
     unique_missing_image_skcs = list(dict.fromkeys(missing_image_skcs))
@@ -517,6 +628,40 @@ def main() -> None:
     print(
         f"缺少图片数据文件的 SKC：{len(unique_missing_image_skcs)} 个，"
         f"清单已保存至：{args.missing_image_output}"
+    )
+
+    unique_missing_image_details = list(dict.fromkeys(
+        (
+            item["skc"],
+            item["material"],
+            item["size"],
+            item["target_column"],
+            item["required_image"],
+        )
+        for item in missing_image_details
+    ))
+    details_by_skc: dict[str, list[tuple[str, str, str, str]]] = {}
+    for skc, material, size, target_column, required_image in unique_missing_image_details:
+        details_by_skc.setdefault(skc, []).append(
+            (material, size, target_column, required_image)
+        )
+    detail_lines = []
+    for skc, details in details_by_skc.items():
+        detail_lines.append(f"SKC: {skc}")
+        for material, size, target_column, required_image in details:
+            detail_lines.append(
+                f"  - 材质方向: {material}；尺寸: {size}；"
+                f"字段: {target_column}；缺少图片: {required_image}"
+            )
+        detail_lines.append("")
+    args.missing_image_details_output.parent.mkdir(parents=True, exist_ok=True)
+    args.missing_image_details_output.write_text(
+        "\n".join(detail_lines),
+        encoding="utf-8-sig",
+    )
+    print(
+        f"缺图明细：{len(unique_missing_image_details)} 项，"
+        f"报告已保存至：{args.missing_image_details_output}"
     )
 
     print(
