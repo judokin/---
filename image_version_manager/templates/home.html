@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>工作台 · 模块导航</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#182238;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif}a{text-decoration:none;color:inherit}button{font:inherit;cursor:pointer}
+    header{background:white;border-bottom:1px solid #e5e9f0}nav{max-width:1160px;margin:auto;display:flex;align-items:center;gap:28px;padding:18px 28px;flex-wrap:wrap}.brand{font-size:18px;font-weight:700;margin-right:16px}.nav-link{color:#475467;font-size:13px}.nav-link:hover{color:#3157d5}.account{margin-left:auto;display:flex;gap:16px;align-items:center;font-size:13px;color:#667085}.logout{padding:6px 12px;background:#fff;border:1px solid #dce2eb;border-radius:8px;color:#475467}
+    main{max-width:1100px;padding:56px 28px;margin:auto}.eyebrow{color:#3157d5;font-size:12px;font-weight:600;letter-spacing:2px}h1{font-size:30px;margin:10px 0}main>p{color:#667085;margin:0 0 32px}.modules{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:24px}.module{display:block;padding:30px;background:white;border:1px solid #e1e7f0;border-radius:18px;box-shadow:0 5px 18px #18223804;transition:transform .15s,border-color .15s,box-shadow .15s}.module:hover{transform:translateY(-3px);border-color:#b4c2f2;box-shadow:0 12px 32px #1822380c}.module:focus-visible{outline:3px solid #bac8ff;outline-offset:4px}.icon{display:grid;place-items:center;width:48px;height:48px;border-radius:13px;background:#edf2ff;color:#3157d5;font-size:22px}.orders .icon{background:#eaf7f1;color:#17815c}.module h2{font-size:20px;margin:20px 0 8px}.module p{color:#667085;font-size:13px;min-height:42px;margin:0 0 24px}.enter{display:flex;justify-content:space-between;align-items:center;color:#3157d5;font-size:13px;font-weight:600}.badge{font-size:11px;color:#667085;background:#f4f6f9;border-radius:6px;padding:3px 8px}.empty{padding:32px;border:1px dashed #cbd3e1;border-radius:14px;color:#667085;background:white}.status{margin-top:20px;color:#b42318;font-size:13px}@media(max-width:650px){nav{gap:16px;padding:16px 20px}.account{width:100%;margin:0;justify-content:space-between}main{padding:32px 20px}.modules{grid-template-columns:1fr}h1{font-size:25px}}
+  </style>
+</head>
+<body>
+{% set admin = g.user.role == 'admin' %}
+{% set permissions = g.user.get('permissions', []) %}
+{% set images = admin or 'images.view' in permissions %}
+{% set orders = admin or 'orders.view' in permissions %}
+  <header><nav aria-label="模块导航">
+    <a class="brand" href="/">上架工作台</a>
+    {% if images %}<a class="nav-link" href="/images">图片版本管理</a>{% endif %}
+    {% if orders %}<a class="nav-link" href="/orders">订单画稿匹配</a>{% endif %}
+    {% if admin %}<a class="nav-link" href="/admin">用户与操作日志</a>{% endif %}
+    <div class="account"><span>{{ g.user.display_name or g.user.username }}</span><button class="logout" id="logout" type="button">退出登录</button></div>
+  </nav></header>
+  <main>
+    <span class="eyebrow">WORKSPACE</span><h1>选择工作模块</h1><p>从这里进入你需要的工作页面。</p>
+    <div class="modules">
+      {% if images %}<a class="module" href="/images"><span class="icon" aria-hidden="true">▧</span><h2>图片版本管理</h2><p>管理图片版本与排列顺序，按 SKC 预览图片、下载图片链接。</p><div class="enter"><span>进入图片管理 →</span><span class="badge">{{ '可编辑' if admin or (g.user.role != 'readonly' and 'images.edit' in permissions) else '仅查看' }}</span></div></a>{% endif %}
+      {% if orders %}<a class="module orders" href="/orders"><span class="icon" aria-hidden="true">▤</span><h2>订单画稿匹配</h2><p>查询订单和工厂画稿，预览候选文件并处理人工匹配。</p><div class="enter"><span>进入订单画稿 →</span><span class="badge">{{ '可人工匹配' if admin or (g.user.role != 'readonly' and 'orders.match' in permissions) else '仅查看' }}</span></div></a>{% endif %}
+    </div>
+    {% if not images and not orders %}<div class="empty">当前账号尚未开通工作模块，请联系管理员配置访问权限。</div>{% endif %}
+    <div class="status" id="status" role="status"></div>
+  </main>
+  <script>
+    let csrf = '';
+    async function verify() {
+      const response = await fetch('/api/auth/session', {cache:'no-store', credentials:'same-origin'});
+      if (!response.ok) throw new Error('登录状态读取失败，请刷新后重试。');
+      const data = await response.json();
+      if (!data.user) { location.replace('/login'); return false; }
+      csrf = data.csrf_token; return true;
+    }
+    document.getElementById('logout').onclick = async () => {
+      const button = document.getElementById('logout'); button.disabled = true;
+      try { if (!await verify()) return; const response = await fetch('/api/auth/logout', {method:'POST',headers:{'X-CSRF-Token':csrf},credentials:'same-origin'}); if (!response.ok) throw new Error('退出失败，请重试。'); location.replace('/login'); }
+      catch (error) { document.getElementById('status').textContent = error.message; }
+      finally { button.disabled = false; }
+    };
+    window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+  </script>
+</body>
+</html>

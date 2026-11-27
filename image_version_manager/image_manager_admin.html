@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>用户与操作日志 · 图片版本管理</title>
+  <style>
+    *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#f4f6f8;color:#18212f;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
+    header{background:#182238;color:#fff;padding:20px 32px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}h1{margin:0;font-size:21px}header p{margin:3px 0 0;color:#b8c3d6;font-size:12px}header a{color:white}a{color:#3157d5}main{max-width:1500px;margin:auto;padding:28px}.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.btn{background:white;border:1px solid #d0d5dd;color:#344054;padding:8px 13px;border-radius:8px;text-decoration:none;white-space:nowrap}.btn.primary{background:#3157d5;border-color:#3157d5;color:white}.btn.danger{color:#b42318}.btn.small{font-size:12px;padding:5px 9px}.tabs{display:flex;gap:10px;margin-bottom:20px}.tabs button.active{background:#eef2ff;border-color:#3157d5;color:#3157d5}.panel{background:white;border:1px solid #e4e7ec;border-radius:14px;overflow:hidden}.panel-head{padding:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h2{margin:0;font-size:17px}.muted{color:#667085;font-size:12px}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th{background:#f8fafc;color:#667085;font-size:12px;font-weight:600;white-space:nowrap}th,td{padding:12px 16px;border-bottom:1px solid #eaecf0;vertical-align:top}td{font-size:13px}td.nowrap{white-space:nowrap}.pill{display:inline-block;padding:2px 8px;border-radius:20px;font-size:12px;background:#f2f4f7}.pill.active{background:#e9f8f1;color:#138a60}.pill.frozen{background:#fff6e5;color:#b54708}.pill.deleted{background:#fef3f2;color:#b42318}.filters{padding:0 20px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:end}.filters label{font-size:12px;color:#667085}.filters input{display:block;min-width:190px;margin-top:5px}.filters .btn{height:39px}input,select{padding:9px 11px;border:1px solid #d0d5dd;border-radius:8px;max-width:100%}input:focus,select:focus{outline:3px solid #eef2ff;border-color:#3157d5}.pager{display:flex;align-items:center;justify-content:flex-end;gap:15px;padding:16px 20px}.notice{padding:12px 16px;margin:0 0 18px;border-radius:10px;background:#eef2ff;color:#344054;font-size:12px}.message{min-height:24px;margin:0 0 16px;color:#b42318}.details{max-width:350px;white-space:pre-wrap;word-break:break-word;font-size:12px;margin:0}.empty{text-align:center;color:#667085;padding:28px}dialog{width:min(480px,calc(100% - 32px));padding:0;border:0;border-radius:14px;box-shadow:0 20px 60px #18223833}dialog::backdrop{background:#18223888}.dialog-head{padding:24px 24px 10px}.dialog-body{padding:0 24px 20px}.dialog-actions{padding:16px 24px;display:flex;justify-content:flex-end;gap:10px;background:#f8fafc}.field{margin-top:17px}.field label{display:block;margin-bottom:6px}.field input,.field select{width:100%}.loading{padding:16vh 30px;text-align:center}#app{display:none}body.ready #app{display:block}body.ready #loading{display:none}@media(max-width:700px){main{padding:16px}header{padding:20px}.filters{display:grid}.filters input{width:100%}}
+    .permission-dialog{width:min(560px,calc(100% - 32px));border:1px solid #e2e7ef;border-radius:20px;box-shadow:0 24px 80px #10182830;max-height:calc(100dvh - 40px);overflow:auto}
+    .permission-dialog::backdrop{background:#18223866;backdrop-filter:blur(3px)}
+    .permission-head{padding:24px 26px 18px;border-bottom:1px solid #edf0f5;background:linear-gradient(120deg,#f8faff,#fff)}
+    .permission-head h2{font-size:19px;color:#182238;overflow-wrap:anywhere}
+    .permission-head p{margin:6px 0 0;color:#667085;font-size:12px}
+    .permission-body{padding:20px 26px 8px;display:grid;gap:16px}
+    .permission-group{margin:0;padding:0;border:1px solid #e1e6ef;border-radius:12px;overflow:hidden;min-width:0}
+    .permission-group h3{margin:0;padding:11px 14px;background:#f8fafc;border-bottom:1px solid #e9edf3;font-size:13px;font-weight:600;color:#344054}
+    .permission-option{display:flex;align-items:flex-start;gap:11px;padding:14px;cursor:pointer;transition:background .15s}
+    .permission-option+.permission-option{border-top:1px solid #edf0f5}
+    .permission-option:hover{background:#f8faff}
+    .permission-option:has(input:checked){background:#f3f6ff}
+    .permission-option:has(input:disabled){opacity:.55;cursor:not-allowed}
+    .permission-option input{width:17px;height:17px;padding:0;margin:3px 0 0;flex:none;accent-color:#3157d5;border-radius:4px}
+    .permission-option strong{display:block;font-size:13px;font-weight:600;color:#26344d}
+    .permission-option small{display:block;margin-top:3px;font-size:12px;color:#667085;line-height:1.6}
+    .permission-error{margin:0;padding:0 26px;color:#b42318;font-size:12px;min-height:28px}
+    .permission-footer{border-top:1px solid #e8ecf2;padding:16px 26px;display:flex;justify-content:flex-end;gap:10px;background:#fafbfc}
+    .permission-footer .btn{padding:9px 18px;font-size:13px;font-weight:500}
+    .permission-dialog button:focus-visible{outline:3px solid #c7d2fe;outline-offset:2px}
+  </style>
+</head>
+<body>
+  <div class="loading" id="loading" role="status">正在验证管理员权限…</div>
+  <div id="app">
+    <header>
+      <div><h1>用户与操作日志</h1><p>图片版本管理 · 管理员控制台</p></div>
+      <div class="actions"><span id="currentUser"></span><a href="/">模块首页</a><a href="/images">图片版本管理</a><button class="btn" id="logoutButton" type="button">退出登录</button></div>
+    </header>
+    <main>
+      <p id="message" class="message" role="status"></p>
+      <nav class="tabs" aria-label="管理内容"><button class="btn active" id="usersTab" type="button">用户管理</button><button class="btn" id="auditTab" type="button">操作日志</button></nav>
+      <section id="usersPanel" class="panel">
+        <div class="panel-head"><div><h2>账号列表</h2><span class="muted">冻结、删除会使账号已登录的会话失效；删除保留审计历史。</span></div><div class="actions"><button class="btn" id="refreshUsers" type="button">刷新</button><button class="btn primary" id="addUser" type="button">＋ 添加用户</button></div></div>
+        <div class="scroll"><table><thead><tr><th>用户名</th><th>显示名称</th><th>角色</th><th>状态</th><th>最后登录</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="userRows"></tbody></table></div>
+      </section>
+      <section id="auditPanel" hidden>
+        <div class="panel" style="padding:20px 24px;margin-bottom:18px"><span class="muted">今日活跃用户（北京时间）</span><div id="todayActiveUsers" style="font-size:32px;font-weight:700;color:#3157d5">—</div><span class="muted" id="activityDate">当天有成功操作日志的登录用户，按账号去重；不受下方筛选影响。</span></div>
+        <p class="notice">“服务器记录”来自登录、数据库查询和账号管理等后端操作。“浏览器上报”来自版本命名、排列、启停和导入导出等前端操作，不能作为服务器已保存版本配置的证明。日志不包含密码或图片签名链接。</p>
+        <div class="panel">
+          <div class="panel-head"><h2>操作审计</h2><span class="muted">时间按当前浏览器时区显示</span></div>
+          <form class="filters" id="auditFilters"><label>用户名<input id="filterUsername" maxlength="64" placeholder="按用户名筛选"></label><label>操作名称<input id="filterAction" maxlength="80" placeholder="例如 version.reorder"></label><button class="btn primary" type="submit">查询日志</button><button class="btn" id="resetFilters" type="button">清空筛选</button></form>
+          <div class="scroll"><table><thead><tr><th>时间</th><th>操作账号</th><th>操作</th><th>结果</th><th>来源</th><th>对象</th><th>详情</th><th>来源 IP</th></tr></thead><tbody id="auditRows"></tbody></table></div>
+          <div class="pager"><span class="muted" id="auditCount"></span><button class="btn small" id="previousPage" type="button">上一页</button><span id="pageLabel"></span><button class="btn small" id="nextPage" type="button">下一页</button></div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <dialog id="userDialog">
+    <form id="userForm">
+      <div class="dialog-head"><h2>添加用户</h2><p class="muted">请通过安全渠道将初始密码交给使用人。</p></div>
+      <div class="dialog-body">
+        <div class="field"><label for="username">用户名</label><input id="username" name="username" pattern="[a-zA-Z0-9_.-]{3,64}" minlength="3" maxlength="64" autocomplete="off" autocapitalize="none" spellcheck="false" required><span class="muted">3–64 位英文字母、数字、下划线、点或短横线；大小写不区分。</span></div>
+        <div class="field"><label for="displayName">显示名称</label><input id="displayName" maxlength="100" autocomplete="off"></div>
+        <div class="field"><label for="newPassword">初始密码</label><input id="newPassword" type="password" minlength="12" maxlength="128" autocomplete="new-password" required><span class="muted">12–128 位，建议使用随机长密码。</span></div>
+        <div class="field"><label for="newRole">角色</label><select id="newRole"><option value="user">普通用户 · 图片版本管理</option><option value="readonly">只读用户 · 版本查看与 SKC 预览</option><option value="admin">管理员 · 图片、用户及日志管理</option></select></div>
+        <p class="message" id="userError" role="alert"></p>
+      </div>
+      <div class="dialog-actions"><button class="btn" id="cancelUser" type="button">取消</button><button class="btn primary" id="submitUser" type="submit">创建账号</button></div>
+    </form>
+  </dialog>
+  <script>
+    const $ = selector => document.querySelector(selector);
+    let currentUser = null, csrfToken = "", busy = false, checkPending = false, auditPage = 1, auditTotal = 0, auditPageSize = 50, auditRequestId = 0, activeTab = "users";
+    const actions = { "version.create":"创建图片版本", "version.rename":"修改版本名称", "version.delete":"删除图片版本", "version.reorder":"调整图片顺序", "version.enable":"启用图片版本", "version.disable":"关闭图片版本", "version.reset":"恢复初始规则", "config.import":"导入配置", "config.export":"导出配置", "preview.open":"查看图片", "navigation.change":"切换管理视图", "auth.login":"登录", "auth.login_success":"登录成功", "auth.login_failure":"登录失败", "auth.logout":"退出登录", "auth.password_change":"修改密码", "user.create":"创建用户", "user.freeze":"冻结用户", "user.unfreeze":"解冻用户", "user.delete":"删除用户" };
+    const statuses = { active:"正常", frozen:"已冻结", deleted:"已删除" };
+    function message(text = "") { $("#message").textContent = text; }
+    Object.assign(actions, {"orders.read":"查询订单画稿", "orders.candidates":"搜索候选画稿", "orders.preview":"预览订单画稿", "orders.manual_match":"人工新增画稿匹配", "user.permissions":"修改模块权限"});
+    function signedOut() {
+      currentUser = null;
+      document.body.classList.remove("ready");
+      $("#userDialog").close();
+      $("#userForm").reset();
+      $("#loading").textContent = "登录已失效，正在返回登录页…";
+      location.replace("/login");
+    }
+    async function api(path, options = {}) {
+      const response = await fetch(path, { credentials:"same-origin", cache:"no-store", ...options, headers:{ Accept:"application/json", ...(options.body ? { "Content-Type":"application/json", "X-CSRF-Token":csrfToken } : {}), ...options.headers } });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) signedOut();
+      if (!response.ok) throw new Error(data.error || "请求失败，请重试。");
+      return data;
+    }
+    function cell(row, value, className = "") { const td = document.createElement("td"); td.textContent = value == null || value === "" ? "—" : String(value); td.className = className; row.append(td); return td; }
+    function time(value) { if (!value) return "—"; const parsed = new Date(value); return Number.isNaN(parsed.getTime()) ? String(value) : parsed.toLocaleString("zh-CN", {hour12:false}); }
+    function emptyRows(target, columns, text) { const row = document.createElement("tr"); const td = cell(row, text, "empty"); td.colSpan = columns; $(target).replaceChildren(row); }
+    function actionButton(label, handler, danger = false, disabled = false) { const button = document.createElement("button"); button.type = "button"; button.className = `btn small${danger ? " danger" : ""}`; button.textContent = label; button.disabled = disabled; button.addEventListener("click", handler); return button; }
+    async function loadUsers() {
+      const data = await api("/api/admin/users");
+      $("#userRows").replaceChildren();
+      if (!data.users?.length) { emptyRows("#userRows",7,"暂无用户"); return; }
+      for (const user of data.users) {
+        const row = document.createElement("tr");
+        cell(row,user.username); cell(row,user.display_name); cell(row, user.role === "admin" ? "管理员" : user.role === "readonly" ? "只读用户" : "普通用户");
+        const statusCell = cell(row, ""); statusCell.textContent = "";
+        const pill = document.createElement("span"); pill.className = `pill ${Object.hasOwn(statuses,user.status) ? user.status : ""}`; pill.textContent = statuses[user.status] || user.status; statusCell.append(pill);
+        cell(row,time(user.last_login_at)); cell(row,time(user.created_at));
+        const controls = cell(row, "", "nowrap"); controls.textContent = "";
+        const group = document.createElement("div"); group.className = "actions"; controls.append(group);
+        const self = String(user.id) === String(currentUser.id);
+        if (user.status !== "deleted") {
+          group.append(actionButton("切换角色", () => editRole(user), false, self));
+          group.append(actionButton("模块权限", () => editPermissions(user)));
+          group.append(actionButton(user.status === "frozen" ? "解冻" : "冻结", () => updateStatus(user), false, self));
+          group.append(actionButton("删除", () => deleteUser(user), true, self));
+        }
+        if (self) { const label = document.createElement("span"); label.className = "muted"; label.textContent = "当前账号"; group.append(label); }
+        $("#userRows").append(row);
+      }
+    }
+    async function mutate(task) {
+      if (busy) return;
+      busy = true;
+      $("#usersPanel").inert = true;
+      message();
+      try { await task(); await loadUsers(); }
+      catch (error) { message(error.message); }
+      finally { busy = false; $("#usersPanel").inert = false; }
+    }
+    function editRole(user) {
+      const dialog = document.createElement('dialog');
+      const head = document.createElement('div'); head.className='dialog-head';
+      const title = document.createElement('h2'); title.textContent=`${user.username} · 切换角色`; head.append(title);
+      const body = document.createElement('div'); body.className='dialog-body';
+      const select = document.createElement('select'); select.setAttribute('aria-label','账号角色');
+      for (const [value,label] of [['admin','管理员'],['user','普通用户'],['readonly','只读用户']]) { const option=document.createElement('option'); option.value=value; option.textContent=label; select.append(option); }
+      select.value=user.role;
+      const hint=document.createElement('p'); hint.className='muted'; hint.textContent='修改后该账号需重新登录。切换为只读会移除编辑与人工匹配权限；切换普通用户后可在模块权限中授权。';
+      const error=document.createElement('p'); error.className='message'; body.append(select,hint,error);
+      const footer=document.createElement('div'); footer.className='dialog-actions';
+      const save=actionButton('保存角色',async()=>{ if(select.value==='admin' && !confirm('管理员可管理全部用户和模块，确认授予？')) return; save.disabled=true; try { await api(`/api/admin/users/${user.id}/role`,{method:'PUT',body:JSON.stringify({role:select.value})}); dialog.close(); await loadUsers(); message('角色已修改，用户需重新登录。'); } catch(e) { error.textContent=e.message; } finally { save.disabled=false; } }); save.className='btn primary';
+      footer.append(actionButton('取消',()=>dialog.close()),save); dialog.append(head,body,footer); dialog.addEventListener('close',()=>dialog.remove()); document.body.append(dialog); dialog.showModal();
+    }
+    function editPermissions(user) {
+      if (user.role === "admin") { message("管理员具有全部模块权限。"); return; }
+      const dialog = document.createElement("dialog");
+      dialog.className = "permission-dialog";
+      dialog.setAttribute("aria-labelledby", "permissionTitle");
+      const head = document.createElement("div"); head.className = "permission-head";
+      const title = document.createElement("h2"); title.id = "permissionTitle"; title.textContent = `${user.username} · 模块权限`;
+      const hint = document.createElement("p"); hint.textContent = user.role === "readonly" ? "只读账号可配置查看权限，编辑操作不可开启。" : "分别设置各模块的查看和编辑权限。";
+      head.append(title, hint); dialog.append(head);
+      const body = document.createElement("div"); body.className = "permission-body"; dialog.append(body);
+      const groups = {};
+      for (const [key, label] of [["images", "图片版本管理"], ["orders", "订单画稿匹配"]]) {
+        const group = document.createElement("section"); group.className = "permission-group";
+        const heading = document.createElement("h3"); heading.textContent = label; group.append(heading); body.append(group); groups[key] = group;
+      }
+      const checks = {};
+      for (const [key, label, description] of [["images.view", "查看与预览", "查看版本、搜索和预览 SKC、下载图片 Excel"], ["images.edit", "编辑图片版本", "调整图片顺序、启停版本及导入配置"], ["orders.view", "查看订单与画稿", "查询订单、预览画稿及搜索候选"], ["orders.match", "人工匹配", "选择画稿并新增匹配记录"]]) {
+        const box = document.createElement("input"), text = document.createElement("label"); text.className = "permission-option";
+        box.type = "checkbox"; box.checked = (user.permissions || []).includes(key); box.disabled = user.role === "readonly" && ["orders.match", "images.edit"].includes(key);
+        const content = document.createElement("span"), name = document.createElement("strong"), detail = document.createElement("small");
+        name.textContent = label; detail.textContent = description; content.append(name, detail);
+        text.append(box, content); groups[key.split(".")[0]].append(text); checks[key] = box;
+      }
+      const error = document.createElement("p"); error.className = "permission-error"; error.setAttribute("role", "alert"); dialog.append(error);
+      const footer = document.createElement("div"); footer.className = "permission-footer"; dialog.append(footer);
+      const cancel = actionButton("取消", () => dialog.close());
+      const save = actionButton("保存权限", async () => {
+        const permissions = Object.keys(checks).filter(key => checks[key].checked);
+        if (permissions.includes("orders.match") && !permissions.includes("orders.view")) { error.textContent = "人工匹配需要同时开启查看权限。"; return; }
+        if (permissions.includes("images.edit") && !permissions.includes("images.view")) { error.textContent = "图片编辑需要同时开启图片查看权限。"; return; }
+        save.disabled = true; cancel.disabled = true; save.textContent = "正在保存…";
+        try { await api(`/api/admin/users/${user.id}/permissions`, {method:"PUT", body:JSON.stringify({permissions})}); dialog.close(); await loadUsers(); message("模块权限已保存，即时生效。"); }
+        catch (e) { error.textContent = e.message; }
+        finally { save.disabled = false; cancel.disabled = false; save.textContent = "保存权限"; }
+      });
+      save.className = "btn primary"; cancel.className = "btn"; footer.append(cancel, save);
+      dialog.addEventListener("close", () => dialog.remove()); document.body.append(dialog); dialog.showModal();
+    }
+    function updateStatus(user) {
+      const next = user.status === "frozen" ? "active" : "frozen";
+      if (!confirm(next === "frozen" ? `冻结 ${user.username}？该用户将无法继续操作，现有会话会失效。` : `解冻 ${user.username}，允许其重新登录？`)) return;
+      mutate(async () => { await api(`/api/admin/users/${user.id}`, {method:"PATCH",body:JSON.stringify({status:next})}); message(next === "frozen" ? "用户已冻结。" : "用户已解冻，可重新登录。"); });
+    }
+    function deleteUser(user) {
+      if (!confirm(`删除账号 ${user.username}？删除后不能登录，历史操作日志仍会保留。`)) return;
+      mutate(async () => { await api(`/api/admin/users/${user.id}`, {method:"DELETE",body:"{}"}); message("用户已删除，审计历史保留。"); });
+    }
+    async function loadAudit() {
+      const requestId = ++auditRequestId;
+      const params = new URLSearchParams({page:String(auditPage)});
+      if ($("#filterUsername").value.trim()) params.set("username",$("#filterUsername").value.trim());
+      if ($("#filterAction").value.trim()) params.set("action",$("#filterAction").value.trim());
+      $("#previousPage").disabled = true; $("#nextPage").disabled = true;
+      const data = await api(`/api/admin/audit?${params}`);
+      if (requestId !== auditRequestId) return;
+      $("#todayActiveUsers").textContent = data.today_active_users ?? "—";
+      $("#activityDate").textContent = `${data.activity_date || ""} · 当天有成功操作日志的登录用户，按账号去重；不受下方筛选影响。`;
+      auditTotal = data.total; auditPage = data.page; auditPageSize = data.page_size || 50;
+      $("#auditRows").replaceChildren();
+      if (!data.items?.length) emptyRows("#auditRows",8,"没有符合条件的操作记录");
+      for (const item of data.items || []) {
+        const row = document.createElement("tr");
+        cell(row,time(item.created_at),"nowrap"); cell(row,item.actor_username);
+        const operation = cell(row,actions[item.action] || item.action); if (actions[item.action]) { const code = document.createElement("div"); code.className = "muted"; code.textContent = item.action; operation.append(code); }
+        cell(row,item.outcome); cell(row,item.source === "client" ? "浏览器上报" : "服务器记录");
+        cell(row,[item.target_type,item.target_id].filter(Boolean).join(" / "));
+        const detailCell = cell(row,""); detailCell.textContent = ""; const detail = document.createElement("pre"); detail.className = "details"; detail.textContent = item.details && Object.keys(item.details).length ? JSON.stringify(item.details,null,2) : "—"; detailCell.append(detail);
+        cell(row,item.client_ip); $("#auditRows").append(row);
+      }
+      const pages = Math.max(1,Math.ceil(auditTotal / auditPageSize));
+      $("#auditCount").textContent = `共 ${auditTotal} 条`;
+      $("#pageLabel").textContent = `${auditPage} / ${pages}`;
+      $("#previousPage").disabled = auditPage <= 1;
+      $("#nextPage").disabled = auditPage >= pages;
+    }
+    function showTab(tab) {
+      activeTab = tab;
+      $("#usersPanel").hidden = tab !== "users"; $("#auditPanel").hidden = tab !== "audit";
+      $("#usersTab").classList.toggle("active",tab === "users"); $("#auditTab").classList.toggle("active",tab === "audit");
+      message(); (tab === "users" ? loadUsers() : loadAudit()).catch(error => message(error.message));
+    }
+    $("#usersTab").addEventListener("click",() => showTab("users"));
+    $("#auditTab").addEventListener("click",() => showTab("audit"));
+    $("#refreshUsers").addEventListener("click",() => loadUsers().catch(error => message(error.message)));
+    $("#addUser").addEventListener("click",() => { $("#userForm").reset(); $("#userError").textContent = ""; $("#userDialog").showModal(); $("#username").focus(); });
+    $("#cancelUser").addEventListener("click",() => { $("#userDialog").close(); $("#userForm").reset(); });
+    $("#userDialog").addEventListener("close",() => $("#newPassword").value = "");
+    $("#userForm").addEventListener("submit",async event => {
+      event.preventDefault();
+      if (busy) return;
+      if ($("#newRole").value === "admin" && !confirm("管理员可以管理所有用户和查看日志，确认创建管理员账号？")) return;
+      busy = true; $("#submitUser").disabled = true; $("#userError").textContent = "";
+      try {
+        await api("/api/admin/users",{method:"POST",body:JSON.stringify({username:$("#username").value.trim(),display_name:$("#displayName").value.trim(),password:$("#newPassword").value,role:$("#newRole").value})});
+        $("#userDialog").close(); $("#userForm").reset(); message("账号已创建，请安全传递初始密码，并提醒用户首次登录后修改。");
+        await loadUsers();
+      } catch (error) { $("#userError").textContent = error.message; message(error.message); }
+      finally { busy = false; $("#submitUser").disabled = false; }
+    });
+    $("#auditFilters").addEventListener("submit",event => { event.preventDefault(); auditPage = 1; loadAudit().catch(error => message(error.message)); });
+    $("#resetFilters").addEventListener("click",() => { $("#auditFilters").reset(); auditPage = 1; loadAudit().catch(error => message(error.message)); });
+    $("#previousPage").addEventListener("click",() => { if (auditPage > 1) { auditPage--; loadAudit().catch(error => message(error.message)); } });
+    $("#nextPage").addEventListener("click",() => { if (auditPage * auditPageSize < auditTotal) { auditPage++; loadAudit().catch(error => message(error.message)); } });
+    $("#logoutButton").addEventListener("click",async () => { $("#logoutButton").disabled = true; try { await api("/api/auth/logout",{method:"POST",body:"{}"}); signedOut(); } catch(error) { message(error.message); } finally { $("#logoutButton").disabled = false; } });
+    async function verify(initial = false) {
+      if (checkPending) return;
+      checkPending = true;
+      try {
+        const data = await api("/api/auth/session");
+        if (!data.user || (currentUser && String(data.user.id) !== String(currentUser.id))) { signedOut(); return; }
+        if (data.user.role !== "admin") { document.body.classList.remove("ready"); $("#loading").textContent = "当前账号没有管理员权限，正在返回图片管理…"; location.replace("/"); return; }
+        currentUser = data.user; csrfToken = data.csrf_token;
+        $("#currentUser").textContent = currentUser.display_name || currentUser.username;
+        if (initial) { document.body.classList.add("ready"); await loadUsers(); }
+      } catch (error) { if (initial && !currentUser) $("#loading").textContent = `无法验证权限：${error.message} 请刷新页面重试。`; else message(error.message); }
+      finally { checkPending = false; }
+    }
+    verify(true);
+    window.addEventListener("focus",() => { if (currentUser) verify(); });
+    setInterval(() => { if (currentUser && !document.hidden) verify(); },60000);
+    window.addEventListener("pagehide",() => document.body.classList.remove("ready"));
+    window.addEventListener("pageshow",event => {
+      if (event.persisted) {
+        document.body.classList.remove("ready");
+        $("#userDialog").close();
+        location.reload();
+      }
+    });
+  </script>
+</body>
+</html>

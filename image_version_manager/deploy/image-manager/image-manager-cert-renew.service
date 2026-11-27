@@ -1,0 +1,9 @@
+[Unit]
+Description=Renew image manager IP TLS certificate
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/opt/image-manager-certbot/bin/certbot renew --non-interactive --quiet --config-dir /etc/image-manager/letsencrypt --work-dir /var/lib/image-manager-certbot --logs-dir /var/log/image-manager-certbot

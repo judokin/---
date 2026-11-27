@@ -259,7 +259,10 @@ def version_image_values(
                         values[slot] = first_url(matched.iloc[index:index+1])
                     if values[slot]:
                         break
-                    continue
+                    # 结构化字段未匹配到时，继续回退到文件名关键词匹配。
+                    # 例如：ARM8826-PANEL_白底图_白底图2X5.jpg，
+                    # 图片数据的“尺寸/图片类型”字段可能未被正确解析，
+                    # 但文件名仍明确包含“白底图2X5”。
             keyword = normalize_image_name(name).replace('封面图', '')
             if keyword:
                 values[slot] = first_url(image_df[normalized_names.str.contains(keyword, regex=False)])

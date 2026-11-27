@@ -155,7 +155,7 @@ python fetch_skcs_by_material.py --material-direction "印花地毯" --check-ima
 python module1_v2.py --material-direction "印花地毯" --skc "DT5001-V7ORANGE"
 ```
 
-单 SKC 模式不要求花型记录的 `父体SKU` 非空。已有父体 SKU 时仍使用原值；为空时，用花型记录的 `花型风格`、当前匹配店铺、`运营团队分配`，精确匹配父体表 `tblZOU82tgaLNhAx` 中的 `风格`、`店铺`、`团队`（人员 ID 集合）。只有唯一匹配才继续，并要求父体在五点文案表中有对应记录；无匹配、多匹配或条件缺失会明确报错，不自动回写花型表。其他筛选条件及正式模式的子表写入行为保持不变。
+单 SKC 模式不要求花型记录的 `父体SKU` 非空。已有父体 SKU 时仍使用原值；为空时，用花型记录的 `花型风格`、当前匹配店铺、`运营团队分配`，精确匹配父体表 `tblZOU82tgaLNhAx` 中的 `风格`、`店铺`、`团队`（人员 ID 集合）。只有唯一匹配才继续；无匹配、多匹配或条件缺失会明确报错，不自动回写花型表。默认要求父体在五点文案表中有对应记录；圣诞模式可用下述参数放宽文案库校验。
 
 ```powershell
 python module1_v2.py --material-direction "印花地毯"
@@ -170,7 +170,9 @@ python module1_v2.py --material-direction "印花地毯"
 python module1_v2.py --material-direction "仿羊绒厨房垫"
 python module1_v2.py --material-direction "三明治户外垫"
 python module1_v2.py --material-direction "印花地毯圣诞专用"
+https://wit0jhu6kvu.feishu.cn/wiki/BeTcwtVfJidBvikXhCMcIp0MnU3?table=tbluo8xCboMg3b0T&view=vewJPF7bhh
 python module1_v2.py --material-direction "印花地毯" --skc "DT5001-V7ORANGE"
+https://open.feishu.cn/open-apis/bot/v2/hook/53eda273-cc3d-4092-bfb8-01d6d5122aa5
 
 python pg_set_excel_by_skc_size.py --no-feishu-notification
 ```
@@ -188,6 +190,14 @@ python pg_set_excel_by_skc_size.py --no-feishu-notification
 | 搜索关键词 | `26年圣诞-搜索关键词` |
 | 设计、pattern | `26年圣诞-设计`、`26年圣诞-Pattern` |
 
+圣诞文案尚未补齐时，可加 `--allow-missing-christmas-copy`：
+
+```powershell
+python module1_v2.py --material-direction "印花地毯圣诞专用" --allow-missing-christmas-copy
+```
+
+例如 `DT1014-FC` 缺少 `26年圣诞-商品特性1` 时，只留空该项；整个父体在文案库中找不到时，该库提供的圣诞文案留空，不回退到普通文案。若实际父体资料缺失，也会用已确定的父体 SKU 生成父体行，缺失字段留空，保留子体关联。该参数只在圣诞模式生效，可与 `--skc` 一起使用；正式模式仍回写飞书子表。父体资料未补齐的 Excel 在上传前需核对平台必填字段。
+
 各材质的 `title_size_list` 从对应固定字段表中 `是否取用=是` 的 `size_text` 动态读取：
 
 | 材质方向 | 固定字段表 |
@@ -199,7 +209,7 @@ python pg_set_excel_by_skc_size.py --no-feishu-notification
 
 每个店铺读取一次当前材质的固定字段，标题、副标题、子体新增和 Excel 导出共用这份尺寸数据。新增尺寸或切换“是否取用”后，下次运行自动生效，不再维护代码中的尺寸列表；花型表中的历史尺寸标题也不会额外生成子体。启用记录的 `size_text` 为空或没有任何启用尺寸时明确报错。
 
-尺寸统一为大写并去掉空格，兼容 `×`；厨房垫的 `20X32-20X48` 可匹配 `Item Name 20 x32" +20 x48"` 和对应 `Item Highlight`，新增厨房尺寸同样按尺寸后缀匹配文案。圣诞文案仍取 `26年圣诞-` 字段，缺失时不回退到普通印花地毯文案；缺少任一五点描述会报出字段名、SKC、父体 SKU 和文案记录位置。
+尺寸统一为大写并去掉空格，兼容 `×`；厨房垫的 `20X32-20X48` 可匹配 `Item Name 20 x32" +20 x48"` 和对应 `Item Highlight`，新增厨房尺寸同样按尺寸后缀匹配文案。圣诞模式默认在缺少任一五点描述时，报告字段名、SKC、父体 SKU 和文案记录位置并报错；启用 `--allow-missing-christmas-copy` 后仍记录缺失信息，但留空继续。
 
 父体行文案继续来自父体表；花型查询和最终 Excel 的“材质方向”仍为 `印花地毯`。
 
@@ -283,6 +293,7 @@ D:\项目文件\AI自动上架\缺少图片的SKC.txt
 
 ```powershell
 python pg_v2_set_excel_by_skc_size.py --image-version "2026圣诞专题v1" --no-group-notification
+python pg_v2_set_excel_by_skc_size.py --image-version "批量上架v1" --no-group-notification
 ```
 
 处理单个文件：

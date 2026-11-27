@@ -1,0 +1,11 @@
+--- default.before
++++ default.after
+@@ -7,6 +7,8 @@
+     client_max_body_size 100M;
+     proxy_read_timeout 180s;
+     proxy_connect_timeout 30s;
+ 
++    include /etc/nginx/snippets/image-manager-acme.conf;
++
+     location = /v3/global-clusters {
+         return 301 /v3/global-clusters/;

@@ -1,0 +1,38 @@
+[Unit]
+Description=Image version manager (Flask + Waitress)
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=image-manager
+Group=image-manager
+WorkingDirectory=/opt/image-manager/current
+EnvironmentFile=/etc/image-manager/service.env
+Environment=PYTHONUNBUFFERED=1
+Environment=OPENBLAS_NUM_THREADS=1
+ExecStart=/opt/image-manager/venv/bin/python -B image_version_manager_server.py --host 127.0.0.1 --port 8765 --threads 4
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+StateDirectory=image-manager
+StateDirectoryMode=0750
+MemoryMax=1G
+TasksMax=64
+
+[Install]
+WantedBy=multi-user.target

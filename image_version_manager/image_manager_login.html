@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>登录 · 图片版本管理</title>
+  <style>
+    *{box-sizing:border-box} body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f6f8;color:#18212f;font:14px/1.6 "Microsoft YaHei",system-ui,sans-serif;padding:24px}
+    main{width:min(100%,420px);padding:38px;background:white;border:1px solid #e4e7ec;border-radius:18px;box-shadow:0 12px 32px #1a233214}
+    .mark{display:grid;place-items:center;width:46px;height:46px;background:#182238;color:white;border-radius:12px;font-size:24px;font-weight:bold}
+    h1{font-size:23px;margin:22px 0 5px}p{margin:0;color:#667085}.field{margin-top:22px}label{display:block;margin-bottom:7px;font-weight:600}
+    input{width:100%;font:inherit;border:1px solid #d0d5dd;border-radius:8px;padding:10px 12px}input:focus{outline:3px solid #eef2ff;border-color:#3157d5}
+    button{margin-top:22px;width:100%;border:0;border-radius:8px;padding:12px;color:white;background:#3157d5;font:inherit;font-weight:bold;cursor:pointer}button:disabled{opacity:.5;cursor:wait}
+    .error{color:#b42318;min-height:25px;margin-top:16px}.note{font-size:12px;margin-top:20px;border-top:1px solid #e4e7ec;padding-top:17px} .status{font-size:12px;min-height:20px;margin-top:12px}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">图</div>
+    <h1>登录图片版本管理</h1>
+    <p>登录后管理 Amazon、Wayfair、Walmart 图片排列。</p>
+    <form id="loginForm">
+      <div class="field"><label for="username">用户名</label><input id="username" name="username" autocomplete="username" maxlength="64" autocapitalize="none" spellcheck="false" required autofocus></div>
+      <div class="field"><label for="password">密码</label><input id="password" name="password" type="password" autocomplete="current-password" maxlength="128" required></div>
+      <button id="submitButton" type="submit" disabled>登录</button>
+      <p class="error" id="error" role="alert"></p>
+      <p class="status" id="status" role="status">正在连接服务…</p>
+    </form>
+    <p class="note">账号由管理员创建。如账号被冻结或忘记密码，请联系管理员。登录和管理操作会记录审计日志。</p>
+  </main>
+  <script>
+    const $ = selector => document.querySelector(selector);
+    let csrfToken = "", pending = false;
+    async function sessionInfo() {
+      const response = await fetch("/api/auth/session", { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error("服务暂时不可用，请稍后刷新页面。");
+      if (data.user) { location.replace("/"); return; }
+      if (!data.csrf_token) throw new Error("无法建立安全会话，请刷新页面。");
+      csrfToken = data.csrf_token;
+      $("#submitButton").disabled = false;
+      $("#status").textContent = "请输入管理员分配的账号。";
+    }
+    $("#loginForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (pending || !csrfToken) return;
+      pending = true;
+      $("#submitButton").disabled = true;
+      $("#error").textContent = "";
+      $("#status").textContent = "正在登录…";
+      try {
+        const response = await fetch("/api/auth/login", {
+          method: "POST", credentials: "same-origin", cache: "no-store",
+          headers: { "Content-Type": "application/json", Accept: "application/json", "X-CSRF-Token": csrfToken },
+          body: JSON.stringify({ username: $("#username").value.trim(), password: $("#password").value })
+        });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          if (response.status === 403) await sessionInfo();
+          throw new Error(response.status === 429 ? "尝试次数过多，请稍后再试。" : response.status >= 500 ? "服务暂时不可用，请联系管理员。" : response.status === 403 ? "安全会话已更新，请重新登录。" : "用户名或密码不正确，或账号暂不可用。");
+        }
+        $("#password").value = "";
+        location.replace("/");
+      } catch (error) {
+        $("#error").textContent = error instanceof TypeError ? "无法连接服务，请检查网络。" : error.message;
+        $("#status").textContent = "";
+        $("#password").value = "";
+        $("#password").focus();
+      } finally { pending = false; $("#submitButton").disabled = !csrfToken; }
+    });
+    sessionInfo().catch(error => { $("#status").textContent = ""; $("#error").textContent = error.message; });
+    window.addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
+  </script>
+</body>
+</html>

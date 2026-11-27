@@ -577,12 +577,16 @@ def match_parent_for_single_skc(fields, parent_records, store_name):
 
 def get_table_data(
     material_direction=None, skcs=None, resolve_missing_parent=False, fixed_fields=None,
+    allow_missing_christmas_copy=False,
 ):
     '''
     父类子类基础数据
     先匹配子类，再匹配父类
     '''
     material_direction = str(material_direction or '').strip()
+    allow_missing_christmas_copy = (
+        allow_missing_christmas_copy and material_direction == '印花地毯圣诞专用'
+    )
     # 圣诞专用是生成模式；花型表实际材质选项仍是“印花地毯”。
     source_material_direction = (
         '印花地毯' if material_direction == '印花地毯圣诞专用' else material_direction
@@ -697,7 +701,7 @@ def get_table_data(
                 pskc = match_parent_for_single_skc(
                     item_fields, fallback_parent_records, glv['gvar_shop_name']
                 )
-            if pskc not in parent_items_dict:
+            if pskc not in parent_items_dict and not (pskc and allow_missing_christmas_copy):
                 if resolve_missing_parent:
                     raise ValueError(
                         f"SKC={query_skc}，父体={pskc} 在五点文案表中没有对应的卖家 SKU"
@@ -708,7 +712,10 @@ def get_table_data(
                     f"原因：父体 SKU 不在五点文案表中"
                 )
                 continue
-            parent_item_text_info = parent_items_dict[pskc]
+            parent_item_text_info = parent_items_dict.get(pskc)
+            if parent_item_text_info is None:
+                print(f"圣诞文案留空：父体 {pskc} 未在文案库匹配到；SKC：{query_skc or get_feishu_field_text(item_fields, 'SKC')}")
+                parent_item_text_info = {'fields': {}}
             # import random
             # my_list = random.choice(items_list)
             five_point_texts = []
@@ -757,7 +764,9 @@ def get_table_data(
                             f"表 ID：{FIVE_POINTS_TABLE_TOKEN}；表链接：{FIVE_POINTS_TABLE_URL}"
                         )
                         print(error_message)
-                        raise KeyError(error_message)
+                        if not allow_missing_christmas_copy:
+                            raise KeyError(error_message)
+                        point_text = ''
                     five_point_texts.append(point_text)
                 product_description = get_feishu_field_text(
                     parent_item_text_info['fields'],
@@ -1191,8 +1200,10 @@ def _generate_single_shop(
     preloaded_skc_datas=None,
     material_direction=None,
     fixed_fields=None,
+    allow_missing_christmas_copy=False,
 ):
     material_direction = str(material_direction or '').strip()
+    allow_blank_parent = allow_missing_christmas_copy and material_direction == '印花地毯圣诞专用'
     skcs = list(dict.fromkeys(
         str(skc).strip() for skc in (skcs or []) if str(skc).strip()
     ))
@@ -1647,6 +1658,12 @@ def _generate_single_shop(
                 data_to_excel[index][key] = data_to_excel_item[key]
 
     parent_data_item = {}
+    if allow_blank_parent and not any(
+        get_feishu_field_text(item.get('fields', {}), 'SKU', '卖家 SKU') == first_pskc
+        for item in parent_list
+    ):
+        print(f'父体资料未匹配：{first_pskc}；保留父体 SKU，缺失资料留空。')
+        parent_list = [*parent_list, {'fields': {'SKU': first_pskc, '父条目的等级': 'Parent'}}]
     # 构造父类数据
     for parent_index, parent_item in enumerate(parent_list):
         #if '风格' not in parent_item['fields'] or '团队' not in parent_item['fields'] or '店铺' not in parent_item['fields']:
@@ -1686,7 +1703,7 @@ def _generate_single_shop(
         parent_data_item['色表'] = ''
         parent_data_item['Product Description'] = get_feishu_field_text(
             parent_fields, 'Product Description', '关于此艺术品'
-        ) or f"GENIMO {parent_data_item.get('品牌', 'Rugs')} - Premium Quality Washable Area Rug"
+        ) or ('' if allow_blank_parent else f"GENIMO {parent_data_item.get('品牌', 'Rugs')} - Premium Quality Washable Area Rug")
         # 父体文案也使用该父体批次首个 SKC 的颜色和元素替换占位符。
         parent_render_color = ''
         parent_render_element = ''
@@ -1711,16 +1728,16 @@ def _generate_single_shop(
         )
         parent_data_item['Manufacturer'] = get_feishu_field_text(
             parent_fields, 'Manufacturer', '制造商'
-        ) or 'GENIMO'
+        ) or ('' if allow_blank_parent else 'GENIMO')
         parent_data_item['商品 ID'] = get_feishu_field_text(
             parent_fields, '商品 ID'
         ) or ''
         parent_data_item['商品编号类型'] = get_feishu_field_text(
             parent_fields, '商品编号类型', '商品编码类型'
-        ) or 'ASIN'
+        ) or ('' if allow_blank_parent else 'ASIN')
         parent_data_item['Brand Name'] = get_feishu_field_text(
             parent_fields, 'Brand Name', '品牌'
-        ) or parent_data_item.get('品牌', 'GENIMO')
+        ) or ('' if allow_blank_parent else parent_data_item.get('品牌', 'GENIMO'))
         message = ''
         for index in range(len(data_to_excel)):
             # data_to_excel[index]['商品名称'] = data_to_excel[index]['品牌'] + " " + data_to_excel[index]['商品名称']
@@ -1884,7 +1901,7 @@ def _generate_single_shop(
         or pd.isna(saved_df.iloc[0][field_name])
         or str(saved_df.iloc[0][field_name]).strip() == ''
     ]
-    if empty_saved_parent_fields:
+    if empty_saved_parent_fields and not allow_blank_parent:
         raise ValueError(
             f"output_feishu_table_data.xlsx 父体行字段为空：{empty_saved_parent_fields}"
         )
@@ -1909,7 +1926,7 @@ def _generate_single_shop(
     return output_feishu_path
 
 
-def m(test_mode=None, material_direction=None, skc=None):
+def m(test_mode=None, material_direction=None, skc=None, allow_missing_christmas_copy=False):
     """遍历全部店铺，并生成指定材质方向的可处理 SKC。"""
     if test_mode is None:
         test_mode = TEST_MODE
@@ -1967,6 +1984,7 @@ def m(test_mode=None, material_direction=None, skc=None):
                 skcs=skcs,
                 resolve_missing_parent=single_skc is not None,
                 fixed_fields=fixed_fields,
+                allow_missing_christmas_copy=allow_missing_christmas_copy,
             )
             matched_skcs = [skc for skc in skcs if skc in shop_skc_datas]
             parent_batches = {}
@@ -1994,6 +2012,7 @@ def m(test_mode=None, material_direction=None, skc=None):
                         preloaded_skc_datas=shop_skc_datas,
                         material_direction=material_direction,
                         fixed_fields=fixed_fields,
+                        allow_missing_christmas_copy=allow_missing_christmas_copy,
                     )
                 except Exception as exc:
                     failed_batches.append((shop_name, parent_sku, str(exc)))
@@ -2036,7 +2055,9 @@ def get_material_direction_arg(args):
 
 def main(args=None):
     skc = args.get('skc') if isinstance(args, dict) else getattr(args, 'skc', None)
-    return m(material_direction=get_material_direction_arg(args), skc=skc)
+    allow_missing = args.get('allow_missing_christmas_copy', False) if isinstance(args, dict) else getattr(args, 'allow_missing_christmas_copy', False)
+    return m(material_direction=get_material_direction_arg(args), skc=skc,
+             allow_missing_christmas_copy=allow_missing)
 
 
 if __name__ == "__main__":
@@ -2049,6 +2070,8 @@ if __name__ == "__main__":
         help="必须指定要精确筛选的材质方向",
     )
     parser.add_argument('--skc', help='只处理指定 SKC，不读取 SKCS.txt；父体为空时按风格、店铺、团队匹配')
+    parser.add_argument('--allow-missing-christmas-copy', action='store_true',
+                        help='仅圣诞模式：文案库未匹配到父体或缺少文案时留空继续')
     main(parser.parse_args())
     # if not OUT_FILE_RES:
     #     m()

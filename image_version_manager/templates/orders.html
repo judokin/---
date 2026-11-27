@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>订单 MSKU 图片匹配</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; color: #1f2937; background: #f3f4f6; }
+        header { padding: 16px 24px; background: #111827; color: white; }
+        header h1 { margin: 0 0 10px; font-size: 20px; }
+        header a { margin-right: 12px; color: #dbeafe; text-decoration: none; }
+        header a.active { color: white; font-weight: bold; }
+        .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; margin: 12px 0; }
+        .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+        .filters input, .filters select, .filters button { padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; }
+        .filters button { cursor: pointer; background: #2563eb; color: white; border-color: #2563eb; }
+        .filters a { align-self: center; }
+        .pagination { grid-column: 1; grid-row: 2; display: flex; justify-content: center; gap: 16px; padding: 14px; background: white; }
+        .pagination a { color: #2563eb; text-decoration: none; }
+        main { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 360px); gap: 16px; padding: 16px; align-items: start; }
+        .panel { min-width: 0; overflow: auto; background: white; border-radius: 8px; box-shadow: 0 1px 3px #0001; }
+        .panel > table { min-width: 1050px; }
+        table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        th, td { padding: 9px 10px; border-bottom: 1px solid #e5e7eb; text-align: left; vertical-align: top; }
+        th { position: sticky; top: 0; background: #e5e7eb; white-space: nowrap; }
+        tr:hover { background: #eff6ff; cursor: pointer; }
+        tbody tr.selected { background: #dbeafe; box-shadow: inset 3px 0 #2563eb; }
+        td a { color: #2563eb; word-break: break-all; }
+        .preview { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 16px; min-height: 280px; padding: 16px; }
+        .preview h2 { margin-top: 0; font-size: 16px; }
+        .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
+        .stat { padding: 12px; border-radius: 6px; background: #f3f4f6; }
+        .stat strong { display: block; margin-top: 4px; font-size: 22px; }
+        .stat.matched strong { color: #15803d; }
+        .stat.unmatched strong { color: #dc2626; }
+        #preview-image { display: none; width: 100%; max-height: 70vh; margin: 12px auto; border: 1px solid #d1d5db; border-radius: 6px; object-fit: contain; background: #f8fafc; }
+        #preview-empty { color: #6b7280; }
+        .muted { color: #9ca3af; }
+        dialog { width: min(1100px, 95vw); max-height: 90vh; border: 0; border-radius: 10px; padding: 20px; }
+        dialog::backdrop { background: #0008; }
+        .candidate-tools { display: flex; gap: 10px; margin: 12px 0; }
+        .candidate-tools input { flex: 1; padding: 8px; }
+        button { cursor: pointer; }
+        .batch-tools { display: flex; gap: 8px; align-items: center; margin: 10px 16px 0; }
+        .batch-tools input { padding: 6px 8px; width: 220px; }
+        @media (max-width: 1050px) { main { grid-template-columns: minmax(0,1fr); } .preview { position: static; } }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>订单 MSKU 与工厂打印文件</h1><a href="/">模块首页</a><a href="/images" {% if g.user.role != 'admin' and 'images.view' not in g.user.get('permissions', []) %}hidden{% endif %}>图片版本管理</a><a href="/admin" {% if g.user.role != 'admin' %}hidden{% endif %}>用户与操作日志</a>
+        <form method="get" class="filters">
+            <input type="hidden" name="sort" value="{{ sort_order }}">
+            <label>店铺
+                <select name="store_name">
+                    <option value="">全部店铺</option>
+                    {% for option in stores %}<option value="{{ option }}" {{ 'selected' if option == store_name else '' }}>{{ option }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>平台
+                <select name="platform_name">
+                    <option value="">全部平台</option>
+                    {% for option in platforms %}<option value="{{ option }}" {{ 'selected' if option == platform_name else '' }}>{{ option }}</option>{% endfor %}
+                </select>
+            </label>
+            <label>MSKU
+                <input type="search" name="msku" value="{{ msku }}" placeholder="输入 MSKU 关键词" maxlength="160">
+            </label>
+            <label>匹配状态
+                <select name="match_status">
+                    <option value="" {{ 'selected' if not match_status else '' }}>全部</option>
+                    <option value="matched" {{ 'selected' if match_status == 'matched' else '' }}>已匹配</option>
+                    <option value="unmatched" {{ 'selected' if match_status == 'unmatched' else '' }}>未匹配</option>
+                </select>
+            </label>
+            <button type="submit">筛选</button>
+            <a href="/orders?sort={{ sort_order }}">清除筛选</a>
+        </form>
+        <a class="{{ 'active' if sort_order == 'desc' else '' }}" href="/orders?sort=desc">最新优先</a>
+        <a class="{{ 'active' if sort_order == 'asc' else '' }}" href="/orders?sort=asc">最早优先</a>
+        <span>共 {{ total }} 条结果，第 {{ page }}/{{ total_pages }} 页</span>
+    </header>
+    <main>
+        <section class="panel">
+            <div class="batch-tools">
+                <button type="button" id="batch-material-button" disabled>批量修改材质</button>
+                <span id="batch-material-status" class="muted">请勾选本页记录</span>
+            </div>
+            <table>
+                <thead><tr><th><input type="checkbox" id="select-all" aria-label="全选本页"></th><th>序号</th><th>dd</th><th>store_name</th><th>platform_name</th><th>msku</th><th>match_sku</th><th>file_name</th><th>材质</th><th>url</th></tr></thead>
+                <tbody>
+                {% for row in rows %}
+                    <tr data-image-url="{{ row.url or '' }}" data-source-id="{{ row.order_msku_id }}">
+                        <td><input type="checkbox" class="row-select" value="{{ row.order_msku_id }}" aria-label="选择第 {{ (page - 1) * page_size + loop.index }} 条"></td>
+                        <td>{{ (page - 1) * page_size + loop.index }}</td>
+                        <td>{{ row.dd }}</td>
+                        <td>{{ row.store_name }}</td>
+                        <td>{{ row.platform_name }}</td>
+                        <td>{{ row.msku }}</td>
+                        <td>{{ row.match_sku }}</td>
+                        <td>{{ row.file_name or '' }}<br>{% if can_match %}<button type="button" class="manual-match" data-source-id="{{ row.order_msku_id }}" data-msku="{{ row.msku }}">人工匹配</button>{% endif %}</td>
+                        <td class="material-cell" data-source-id="{{ row.order_msku_id }}" title="双击编辑，失去焦点后保存">{{ row.material or '' }}</td>
+                        <td>{% if row.url %}<a href="{{ row.url }}" target="_blank" rel="noreferrer">打开</a>{% else %}<span class="muted">无</span>{% endif %}</td>
+                    </tr>
+                {% else %}
+                    <tr><td colspan="10">没有查询到数据</td></tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </section>
+        <nav class="pagination">
+            {% if page > 1 %}<a href="?sort={{ sort_order }}&store_name={{ store_name|urlencode }}&platform_name={{ platform_name|urlencode }}&msku={{ msku|urlencode }}&match_status={{ match_status }}&page={{ page - 1 }}">上一页</a>{% endif %}
+            <span>第 {{ page }} / {{ total_pages }} 页</span>
+            {% if page < total_pages %}<a href="?sort={{ sort_order }}&store_name={{ store_name|urlencode }}&platform_name={{ platform_name|urlencode }}&msku={{ msku|urlencode }}&match_status={{ match_status }}&page={{ page + 1 }}">下一页</a>{% endif %}
+        </nav>
+        <aside class="panel preview">
+            <h2>本页匹配统计</h2>
+            {% set matched_count = rows|selectattr('file_name')|list|length %}
+            <div class="stats">
+                <div class="stat matched">已匹配<strong>{{ matched_count }}</strong></div>
+                <div class="stat unmatched">未匹配<strong>{{ rows|length - matched_count }}</strong></div>
+            </div>
+            <h2>URL 页面图</h2>
+            <p id="preview-empty">点击左侧记录查看图片。</p>
+            <img id="preview-image" alt="URL 页面图">
+        </aside>
+    </main>
+    <dialog id="match-dialog">
+        <button type="button" id="close-match">关闭</button>
+        <h2 id="match-title">选择画稿</h2>
+        <form id="candidate-search" class="candidate-tools">
+            <input id="candidate-keyword" placeholder="输入文件名关键词；最多显示前 1000 条候选">
+            <button>筛选</button>
+        </form>
+        <p id="candidate-status" role="status"></p>
+        <table><thead><tr><th>相似度</th><th>file_name</th><th>match_msku</th><th>操作</th></tr></thead><tbody id="candidate-results"></tbody></table>
+        <div class="candidate-tools"><button id="candidate-prev">上一页</button><span id="candidate-page"></span><button id="candidate-next">下一页</button></div>
+    </dialog>
+    <script>
+        const dialog = document.getElementById('match-dialog');
+        const status = document.getElementById('candidate-status');
+        const results = document.getElementById('candidate-results');
+        let sourceId, candidatePage = 1, searchVersion = 0;
+        async function loadCandidates(page = 1) {
+            const version = ++searchVersion;
+            status.textContent = '正在加载候选…';
+            results.replaceChildren();
+            try {
+                const query = new URLSearchParams({source_id: sourceId, q: document.getElementById('candidate-keyword').value, page});
+                const response = await fetch('/api/orders/candidates?' + query);
+                const data = await response.json();
+                if (version !== searchVersion) return;
+                if (!response.ok) throw new Error(data.error || '加载失败');
+                candidatePage = page;
+                status.textContent = data.truncated ? '当前显示前 1000 条候选，并在这些候选中按相似度排序；可输入文件名关键词缩小范围。' : `共 ${data.total} 个候选，按相似度从高到低排列`;
+                document.getElementById('candidate-page').textContent = `${page} / ${Math.max(1, Math.ceil(data.total / 50))}`;
+                document.getElementById('candidate-prev').disabled = page <= 1;
+                document.getElementById('candidate-next').disabled = page * 50 >= data.total;
+                for (const item of data.items) {
+                    const tr = document.createElement('tr');
+                    for (const value of [item.score + '%', item.file_name, item.match_msku]) {
+                        const td = document.createElement('td'); td.textContent = value; tr.append(td);
+                    }
+                    const action = document.createElement('td');
+                    const choose = document.createElement('button'); choose.textContent = '选择并新增';
+                    choose.onclick = async () => {
+                        choose.disabled = true;
+                        try {
+                            const saved = await fetch('/api/orders/manual-match', {method: 'POST', headers: {'Content-Type': 'application/json', 'X-CSRF-Token': {{ session.csrf|tojson }}}, body: JSON.stringify({source_id: sourceId, file_name: item.file_name, match_msku: item.match_msku})});
+                            const result = await saved.json();
+                            if (!saved.ok) throw new Error(result.error || '保存失败');
+                            status.textContent = result.message + '。关闭窗口后刷新列表查看。';
+                        } catch (error) { status.textContent = error.message; choose.disabled = false; }
+                    };
+                    action.append(choose); tr.append(action); results.append(tr);
+                }
+            } catch (error) { status.textContent = error.message; }
+        }
+        document.querySelectorAll('.manual-match').forEach(button => button.onclick = event => {
+            event.stopPropagation(); sourceId = Number(button.dataset.sourceId);
+            document.getElementById('match-title').textContent = '选择画稿：' + button.dataset.msku;
+            document.getElementById('candidate-keyword').value = '';
+            dialog.showModal(); loadCandidates();
+        });
+        document.getElementById('close-match').onclick = () => { dialog.close(); location.reload(); };
+        document.getElementById('candidate-search').onsubmit = event => { event.preventDefault(); loadCandidates(); };
+        document.getElementById('candidate-prev').onclick = () => loadCandidates(candidatePage - 1);
+        document.getElementById('candidate-next').onclick = () => loadCandidates(candidatePage + 1);
+        const image = document.getElementById('preview-image');
+        const empty = document.getElementById('preview-empty');
+        const tableBody = document.querySelector('main section.panel tbody');
+        const batchButton = document.getElementById('batch-material-button');
+        const batchStatus = document.getElementById('batch-material-status');
+        const selectedIds = () => [...document.querySelectorAll('.row-select:checked')].map(input => Number(input.value));
+        const updateBatchState = () => { const count = selectedIds().length; batchButton.disabled = !count; batchStatus.textContent = count ? `已选择 ${count} 条记录` : '请勾选本页记录'; };
+        document.querySelectorAll('.row-select').forEach(input => input.addEventListener('change', updateBatchState));
+        document.getElementById('select-all').addEventListener('change', event => { document.querySelectorAll('.row-select').forEach(input => input.checked = event.target.checked); updateBatchState(); });
+        batchButton.addEventListener('click', async () => {
+            const ids = selectedIds(); if (!ids.length) return;
+            const value = prompt(`请输入 ${ids.length} 条记录的新材质：`); if (value === null) return;
+            batchButton.disabled = true; batchStatus.textContent = '正在保存…';
+            try {
+                const response = await fetch('/api/orders/material-batch', {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token': {{ session.csrf|tojson }}}, body:JSON.stringify({source_ids:ids, material:value})});
+                const data = await response.json(); if (!response.ok) throw new Error(data.error || '保存失败');
+                batchStatus.textContent = data.message; setTimeout(() => location.reload(), 500);
+            } catch (error) { batchStatus.textContent = error.message; updateBatchState(); }
+        });
+        tableBody.addEventListener('click', event => {
+            const row = event.target.closest('tr[data-image-url]');
+            if (!row || event.target.closest('button, a, input, select')) return;
+            tableBody.querySelectorAll('tr.selected').forEach(item => item.classList.remove('selected'));
+            row.classList.add('selected');
+                const url = row.dataset.imageUrl;
+                if (!url) { image.style.display = 'none'; image.removeAttribute('src'); empty.textContent = '该记录没有匹配到图片 URL。'; return; }
+                image.style.display = 'none';
+                empty.textContent = '正在加载图片…';
+                image.onload = () => { image.style.display = 'block'; empty.textContent = ''; };
+                image.onerror = () => { image.style.display = 'none'; empty.textContent = '图片加载失败，请点击“打开”检查该链接。'; };
+                image.src = url;
+                // 日志请求与图片读取并行，日志服务的延迟或错误不阻止图片预览。
+                fetch('/api/orders/preview', {method:'POST', headers:{'Content-Type':'application/json', 'X-CSRF-Token': {{ session.csrf|tojson }}}, body:JSON.stringify({source_id:Number(row.dataset.sourceId)})}).catch(() => {});
+        });
+        tableBody.addEventListener('dblclick', event => {
+            const cell = event.target.closest('.material-cell');
+            if (!cell || cell.dataset.editing === '1') return;
+            cell.dataset.editing = '1';
+            const oldValue = cell.textContent.trim();
+            const input = document.createElement('input');
+            input.type = 'text'; input.value = oldValue; input.maxLength = 200;
+            input.style.cssText = 'width:100%;min-width:120px;padding:4px;border:1px solid #2563eb;border-radius:3px;';
+            cell.replaceChildren(input); input.focus(); input.select();
+            let finished = false;
+            const finish = async () => {
+                if (finished) return; finished = true;
+                try {
+                    const response = await fetch('/api/orders/material', {method:'POST', headers:{'Content-Type':'application/json','X-CSRF-Token': {{ session.csrf|tojson }}}, body:JSON.stringify({source_id:Number(cell.dataset.sourceId), material:input.value.trim()})});
+                    const data = await response.json();
+                    if (!response.ok) throw new Error(data.error || '保存失败');
+                    cell.textContent = data.material || '';
+                } catch (error) { cell.textContent = oldValue; alert(error.message); }
+                cell.dataset.editing = '0';
+            };
+            input.addEventListener('blur', finish);
+            input.addEventListener('keydown', event => { if (event.key === 'Escape') { finished = true; cell.textContent = oldValue; cell.dataset.editing = '0'; } });
+        });
+    </script>
+</body>
+</html>

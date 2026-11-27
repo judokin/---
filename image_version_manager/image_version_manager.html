@@ -1,0 +1,1852 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>多平台图片版本管理</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #18212f;
+      --muted: #667085;
+      --line: #e4e7ec;
+      --panel: #ffffff;
+      --canvas: #f4f6f8;
+      --nav: #182238;
+      --brand: #3157d5;
+      --brand-soft: #eef2ff;
+      --success: #138a60;
+      --success-soft: #e9f8f1;
+      --warning: #b54708;
+      --warning-soft: #fff6e5;
+      --danger: #b42318;
+      --shadow: 0 12px 32px rgba(26, 35, 50, .08);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body:not(.authenticated) .app-shell { display: none; }
+    .auth-loading { max-width: 580px; margin: 18vh auto; padding: 32px; background: white; border-radius: 14px; line-height: 1.8; }
+    .account-bar { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 12px; padding: 9px 30px; background: white; border-bottom: 1px solid var(--line); font-size: 12px; }
+    .account-bar a { color: var(--brand); }
+
+    body {
+      margin: 0;
+      min-width: 360px;
+      color: var(--ink);
+      background: var(--canvas);
+      font-family: Inter, "Microsoft YaHei", "PingFang SC", system-ui, -apple-system, sans-serif;
+      font-size: 14px;
+    }
+
+    button, input { font: inherit; }
+    button { cursor: pointer; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: 248px minmax(0, 1fr);
+    }
+
+    aside {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      padding: 24px 18px;
+      color: #fff;
+      background: var(--nav);
+    }
+
+    .brand {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 0 8px 25px;
+      border-bottom: 1px solid rgba(255, 255, 255, .1);
+    }
+
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      color: #182238;
+      background: #fff;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .brand h1 { margin: 0; font-size: 16px; letter-spacing: .02em; }
+    .brand p { margin: 4px 0 0; color: #aeb9cd; font-size: 12px; }
+
+    .nav-label {
+      margin: 24px 10px 10px;
+      color: #8592aa;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .14em;
+    }
+
+    .material-nav { display: grid; gap: 8px; }
+
+    .material-button {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 11px 12px;
+      color: #d7dfed;
+      text-align: left;
+      border: 1px solid transparent;
+      border-radius: 11px;
+      background: transparent;
+    }
+
+    .material-button:hover { background: rgba(255, 255, 255, .06); }
+    .material-button.active {
+      color: #fff;
+      border-color: rgba(255, 255, 255, .12);
+      background: rgba(255, 255, 255, .1);
+    }
+
+    .material-icon {
+      width: 34px;
+      height: 34px;
+      display: grid;
+      place-items: center;
+      border-radius: 9px;
+      color: #ced7ff;
+      background: rgba(121, 143, 245, .16);
+    }
+
+    .material-name { display: block; font-size: 13px; font-weight: 650; }
+    .material-meta { display: block; margin-top: 3px; color: #92a0b7; font-size: 11px; }
+    .nav-status { width: 8px; height: 8px; border-radius: 50%; background: #33c48d; box-shadow: 0 0 0 4px rgba(51,196,141,.12); }
+
+    .sidebar-note {
+      position: absolute;
+      right: 18px;
+      bottom: 20px;
+      left: 18px;
+      padding: 14px;
+      color: #b8c3d6;
+      border: 1px solid rgba(255, 255, 255, .1);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .04);
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .sidebar-note strong { display: block; margin-bottom: 3px; color: #fff; font-size: 12px; }
+
+    main { min-width: 0; }
+
+    .topbar {
+      height: 72px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 30px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, .95);
+    }
+
+    .breadcrumb { color: var(--muted); font-size: 13px; }
+    .breadcrumb strong { color: var(--ink); }
+
+    .top-actions { display: flex; gap: 10px; }
+
+    .btn {
+      min-height: 38px;
+      display: inline-flex;
+      gap: 8px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 14px;
+      color: #344054;
+      border: 1px solid #d0d5dd;
+      border-radius: 9px;
+      background: #fff;
+      font-weight: 650;
+      box-shadow: 0 1px 2px rgba(16,24,40,.03);
+    }
+
+    .btn:hover { border-color: #98a2b3; }
+    .btn.primary { color: #fff; border-color: var(--brand); background: var(--brand); }
+    .btn.primary:hover { background: #284bc1; }
+    .btn.danger { color: var(--danger); }
+    .btn.small { min-height: 32px; padding: 0 10px; font-size: 12px; }
+    .btn.ghost { border-color: transparent; box-shadow: none; }
+    button:disabled { cursor: not-allowed; opacity: .5; }
+
+    .content { padding: 28px 30px 48px; }
+
+    .page-heading {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+
+    .page-heading h2 { margin: 0; font-size: 26px; line-height: 1.25; letter-spacing: -.02em; }
+    .page-heading p { margin: 7px 0 0; color: var(--muted); line-height: 1.6; }
+
+    .source-pill {
+      display: inline-flex;
+      gap: 7px;
+      align-items: center;
+      padding: 8px 11px;
+      color: #475467;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: #fff;
+      font-size: 12px;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .summary-card {
+      padding: 17px 18px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--panel);
+    }
+
+    .summary-label { color: var(--muted); font-size: 12px; }
+    .summary-value { margin-top: 8px; font-size: 24px; font-weight: 750; }
+    .summary-help { margin-top: 4px; color: #98a2b3; font-size: 11px; }
+
+    .workspace {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+
+    .panel {
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      background: var(--panel);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 17px 18px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .panel-title { margin: 0; font-size: 14px; font-weight: 750; }
+    .count-badge { padding: 3px 8px; color: #475467; border-radius: 99px; background: #f2f4f7; font-size: 11px; }
+
+    .version-list { display: grid; gap: 10px; padding: 12px; }
+
+    .version-card {
+      width: 100%;
+      padding: 14px;
+      text-align: left;
+      border: 1px solid var(--line);
+      border-radius: 11px;
+      background: #fff;
+    }
+
+    .version-card:hover { border-color: #b8c2e8; }
+    .version-card.selected { border-color: #8ca1ee; background: #f8f9ff; box-shadow: inset 3px 0 0 var(--brand); }
+    .version-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+    .version-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+    .version-desc { margin-top: 6px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .version-time { margin-top: 9px; color: #98a2b3; font-size: 11px; }
+
+    .status-pill { padding: 3px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+    .status-pill.on { color: var(--success); background: var(--success-soft); }
+    .status-pill.off { color: #667085; background: #f2f4f7; }
+
+    .empty-state { padding: 42px 24px; color: var(--muted); text-align: center; line-height: 1.7; }
+
+    .detail-head { padding: 20px 22px 16px; border-bottom: 1px solid var(--line); }
+    .detail-title-row { display: flex; gap: 18px; align-items: flex-start; justify-content: space-between; }
+    .version-title {
+      margin: 0;
+      overflow-wrap: anywhere;
+      font-size: 18px;
+      font-weight: 750;
+    }
+    .detail-title-row > div:first-child { min-width: 0; }
+    .detail-title-row p { margin: 6px 0 0; color: var(--muted); font-size: 12px; }
+    .detail-actions { display: flex; gap: 7px; flex-wrap: wrap; flex-shrink: 0; }
+    #renameVersionError { margin: 0; color: var(--danger); font-size: 14px; }
+
+    .switch-wrap { display: inline-flex; gap: 9px; align-items: center; color: #475467; font-size: 12px; font-weight: 650; }
+    .switch { position: relative; width: 42px; height: 24px; padding: 0; border: 0; border-radius: 99px; background: #d0d5dd; transition: .18s; }
+    .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.2); transition: .18s; }
+    .switch.on { background: var(--success); }
+    .switch.on::after { transform: translateX(18px); }
+
+    .rule-toolbar {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 22px;
+      background: #fbfcfd;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .size-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .size-tab { min-height: 32px; padding: 0 11px; color: #475467; border: 1px solid #d0d5dd; border-radius: 8px; background: #fff; font-size: 12px; font-weight: 650; }
+    .size-tab.active { color: var(--brand); border-color: #aebcf1; background: var(--brand-soft); }
+
+    .search-wrap { position: relative; width: 200px; flex-shrink: 0; }
+    .search-wrap span { position: absolute; top: 9px; left: 10px; color: #98a2b3; }
+    .search-wrap input { width: 100%; height: 34px; padding: 0 10px 0 31px; color: var(--ink); border: 1px solid #d0d5dd; border-radius: 8px; outline: 0; }
+    .search-wrap input:focus { border-color: #8ca1ee; box-shadow: 0 0 0 3px rgba(49,87,213,.1); }
+
+    .rule-context {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 22px;
+      color: #475467;
+      border-bottom: 1px solid var(--line);
+      background: #fff;
+      font-size: 12px;
+    }
+
+    .context-chip { padding: 4px 8px; color: var(--brand); border-radius: 6px; background: var(--brand-soft); font-weight: 700; }
+    .rule-table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th { padding: 11px 14px; color: #667085; text-align: left; background: #f8fafb; border-bottom: 1px solid var(--line); font-size: 11px; letter-spacing: .03em; }
+    td { padding: 13px 14px; border-bottom: 1px solid #eef0f3; vertical-align: top; }
+    tbody tr:hover { background: #fbfcff; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .seq { width: 70px; color: #98a2b3; text-align: center; font-variant-numeric: tabular-nums; }
+    .draggable-row { cursor: grab; }
+    .draggable-row:active { cursor: grabbing; }
+    .draggable-row.dragging { opacity: .38; }
+    .draggable-row.drag-over { background: #eef2ff; box-shadow: inset 0 2px 0 var(--brand); }
+    .drag-cell { display: inline-flex; gap: 7px; align-items: center; justify-content: center; }
+    .drag-handle { color: #98a2b3; font-size: 17px; letter-spacing: -3px; user-select: none; }
+    .target { width: 142px; font-weight: 700; white-space: nowrap; }
+    .image-name { color: #26344e; font-weight: 650; }
+    .fallbacks { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .match-type { width: 95px; }
+    .type-pill { display: inline-block; padding: 3px 7px; color: #475467; border: 1px solid #e4e7ec; border-radius: 6px; background: #fff; font-size: 11px; }
+    .blank-row .image-name { color: #98a2b3; font-weight: 500; }
+
+    .foot-note {
+      padding: 13px 22px;
+      color: #667085;
+      border-top: 1px solid var(--line);
+      background: #fbfcfd;
+      font-size: 11px;
+      line-height: 1.6;
+    }
+
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      z-index: 10;
+      padding: 12px 15px;
+      color: #fff;
+      border-radius: 10px;
+      background: #23304a;
+      box-shadow: var(--shadow);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      transition: .2s;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    dialog {
+      width: 460px;
+      padding: 0;
+      border: 0;
+      border-radius: 15px;
+      box-shadow: 0 24px 70px rgba(16,24,40,.25);
+    }
+    dialog::backdrop { background: rgba(20,28,43,.48); }
+    .dialog-head { padding: 20px 22px 12px; }
+    .dialog-head h3 { margin: 0; font-size: 18px; }
+    .dialog-head p { margin: 7px 0 0; color: var(--muted); font-size: 12px; }
+    .dialog-body { display: grid; gap: 14px; padding: 12px 22px 20px; }
+    .field label { display: block; margin-bottom: 6px; color: #344054; font-size: 12px; font-weight: 700; }
+    .field input { width: 100%; height: 40px; padding: 0 11px; border: 1px solid #d0d5dd; border-radius: 8px; outline: 0; }
+    .field input:focus { border-color: #8ca1ee; box-shadow: 0 0 0 3px rgba(49,87,213,.1); }
+    .dialog-actions { display: flex; gap: 10px; justify-content: flex-end; padding: 14px 22px; border-top: 1px solid var(--line); background: #f8fafb; }
+
+    .platform-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 18px; }
+    .platform-tab { display: flex; gap: 8px; align-items: center; padding: 10px 18px; background: #fff; border: 1px solid #d0d5dd; border-radius: 9px; color: #475467; font-weight: 700; }
+    .platform-tab.active { border-color: var(--brand); color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+    .platform-dot { width: 9px; height: 9px; border-radius: 3px; background: #f5a623; }
+    .platform-dot.wayfair { background: #863bc2; }
+    .platform-dot.walmart { background: #1576d5; }
+    .platform-note { color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .skc-panel { margin-bottom: 20px; box-shadow: none; }
+    .skc-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; padding: 18px 20px 12px; }
+    .skc-field { flex: 1; min-width: 240px; max-width: 460px; }
+    .skc-field label { display: block; margin-bottom: 8px; font-weight: 700; }
+    .skc-field input { width: 100%; height: 40px; padding: 0 12px; border: 1px solid #d0d5dd; border-radius: 8px; }
+    .skc-status { padding: 0 20px 16px; margin: 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+    .skc-status.error { color: var(--danger); }
+    .local-help { padding: 12px 20px; background: var(--warning-soft); line-height: 1.7; font-size: 13px; }
+    .local-help a { color: var(--brand); }
+    .image-library { border-top: 1px solid var(--line); }
+    .image-library summary { cursor: pointer; padding: 14px 20px; color: #344054; font-weight: 650; }
+    .image-library { position: relative; }
+    .image-library summary { padding-right: 150px; }
+    .download-images-button { position: absolute; top: 8px; right: 14px; z-index: 1; }
+    .image-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(145px, 1fr)); gap: 12px; padding: 0 20px 20px; max-height: 390px; overflow: auto; }
+    .library-card { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+    .library-card .thumb-button { width: 100%; height: 112px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; }
+    .library-caption { padding: 9px; }
+    .library-caption strong { display: block; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+    .library-caption span { color: var(--muted); font-size: 12px; }
+    .thumb-col { width: 116px; }
+    .thumb-button { position: relative; display: grid; place-items: center; width: 90px; height: 70px; padding: 3px; border: 1px solid #e4e7ec; border-radius: 8px; background: #f8fafc; overflow: hidden; }
+    .thumb-button img { width: 100%; height: 100%; object-fit: contain; }
+    .thumb-fallback { display: none; color: var(--danger); font-size: 12px; }
+    .thumb-button.broken img { display: none; }
+    .thumb-button.broken .thumb-fallback { display: block; }
+    .thumb-empty { display: grid; place-items: center; width: 90px; min-height: 62px; border: 1px dashed #d0d5dd; border-radius: 8px; color: var(--muted); font-size: 12px; text-align: center; }
+    .thumb-empty.missing { color: var(--warning); background: var(--warning-soft); border-color: #eac283; }
+    .resolved-name { max-width: 370px; color: #138a60; overflow-wrap: anywhere; font-size: 12px; line-height: 1.5; margin-top: 5px; }
+    #imageDialog { width: min(960px, 90vw); }
+    .large-image { display: block; width: 100%; height: min(65vh, 720px); object-fit: contain; background: #f8fafc; }
+    #imageCaption { margin: 0; padding: 12px 22px; font-size: 13px; overflow-wrap: anywhere; }
+    #imageOriginal { text-decoration: none; }
+    .custom-size { max-width: 140px; padding: 6px 8px; border: 1px solid #d0d5dd; border-radius: 6px; }
+    .size-tab { font-size: 13px; }
+    .foot-note { font-size: 12px; }
+    .summary-grid { display: none; }
+    .page-heading { align-items: center; gap: 14px; }
+    .source-pill { display: none; }
+    @media (max-width: 1280px) {
+      .app-shell { grid-template-columns: 208px minmax(0, 1fr); }
+      .content { padding: 22px 20px; }
+      .workspace { grid-template-columns: 220px minmax(0, 1fr); }
+      .detail-title-row, .rule-toolbar { align-items: flex-start; flex-direction: column; }
+    }
+    @media (max-width: 900px) {
+      .app-shell { display: block; }
+      aside { height: auto; position: static; padding: 14px; }
+      .brand { padding-bottom: 12px; }
+      .material-nav { grid-template-columns: repeat(3, 1fr); }
+      .material-icon, .nav-status, .sidebar-note, .nav-label { display: none; }
+      .material-button { display: block; }
+      .topbar { height: auto; padding: 14px 20px; flex-wrap: wrap; gap: 12px; }
+      .workspace { grid-template-columns: 1fr; }
+      .version-list { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+      .page-heading h2 { font-size: 22px; }
+      .top-actions { flex-wrap: wrap; }
+      .rule-table-wrap table { min-width: 640px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="auth-loading" id="authLoading" role="status">正在验证登录状态…</div>
+  <div class="app-shell">
+    <aside>
+      <div class="brand">
+        <div class="brand-mark">图</div>
+        <div>
+          <h1>图片版本管理</h1>
+          <p>Multi-platform Image Studio</p>
+        </div>
+      </div>
+
+      <div class="nav-label">材质方向</div>
+      <nav class="material-nav" id="materialNav" aria-label="材质方向"></nav>
+
+      <div class="sidebar-note">
+        <strong>规则说明</strong>
+        图片名称匹配不区分大小写，并自动兼容空格、× 与 X。候选名称按从左到右顺序匹配。
+      </div>
+    </aside>
+
+    <main>
+      <div class="account-bar">
+        <span id="currentUser"></span>
+        <a href="/">模块首页</a>
+        <a href="/orders" id="ordersLink" hidden>订单画稿匹配</a>
+        <span id="databaseStatus" role="status">正在读取共享版本…</span>
+        <a href="/admin" id="adminLink" hidden>用户与操作日志</a>
+        <button class="btn small" id="passwordButton" type="button">修改密码</button>
+        <button class="btn small" id="logoutButton" type="button">退出登录</button>
+      </div>
+      <header class="topbar">
+        <div class="breadcrumb">商品上架配置&nbsp; / &nbsp;<strong>图片版本管理</strong></div>
+        <div class="top-actions">
+          <button class="btn" id="reloadVersionsButton" type="button">刷新共享版本</button>
+          <button class="btn" id="resetButton" type="button">↺ 恢复脚本规则</button>
+          <button class="btn" id="exportButton" type="button">↓ 导出配置</button>
+          <button class="btn" id="importButton" type="button">↑ 导入配置</button>
+          <input type="file" id="importFile" accept=".json,application/json" hidden>
+          <button class="btn primary" id="newVersionButton" type="button">＋ 新建版本</button>
+        </div>
+      </header>
+
+      <div class="content">
+        <section class="panel" id="sharedEmptyNotice" hidden style="padding:18px; margin-bottom:18px">
+          <p>数据库中尚无共享版本。请选择初始配置；保存后所有登录用户都能查看和修改。</p>
+          <button class="btn primary" id="initializeDefaultButton" type="button">使用默认规则初始化</button>
+          <button class="btn" id="initializeLegacyButton" type="button" hidden>导入本机旧版本</button>
+        </section>
+        <p id="legacyNotice" hidden>已保留本机旧配置，不会自动覆盖共享版本。<button class="btn small" id="exportLegacyButton" type="button">导出本机旧配置</button></p>
+        <section class="page-heading">
+          <div>
+            <h2 id="pageTitle">印花地毯 · 图片规则</h2>
+            <p>选择平台与材质，使用指定 SKC 的图片预览版本排列。</p>
+          </div>
+          <span class="source-pill">● 规则来源：pg_set_excel_by_skc_size.py</span>
+        </section>
+
+        <div class="platform-bar" id="platformTabs" aria-label="上架平台"></div>
+        <p class="platform-note" id="platformNote"></p>
+
+        <section class="panel skc-panel" aria-label="SKC 图片预览">
+          <form class="skc-form" id="skcForm">
+            <div class="skc-field">
+              <label for="skcInput">预览 SKC</label>
+              <input id="skcInput" list="skcOptions" placeholder="输入 SKC，如 DT5001-V7ORANGE" autocomplete="off" maxlength="160" required>
+              <datalist id="skcOptions"></datalist>
+            </div>
+            <button type="submit" class="btn primary" id="loadImagesButton">读取图片</button>
+            <span class="platform-note">输入至少 2 个字符可查找数据库中的 SKC</span>
+          </form>
+          <p class="skc-status" id="skcStatus" role="status">选择 SKC 后，查看匹配缩略图及缺图位置。</p>
+          <div class="local-help" id="localHelp" hidden>数据库预览需要 Flask 服务。双击同目录的“启动图片版本管理.bat”，或运行 <code>python image_version_manager_server.py</code> 后打开 <a href="http://127.0.0.1:8765">管理页面</a>。首次运行请安装 <code>requirements-image-manager.txt</code> 中的依赖。已有本地版本可先导出，再到服务页面导入。</div>
+          <details class="image-library" id="imageLibrary" hidden>
+            <summary id="librarySummary">该 SKC 的全部图片</summary>
+            <button class="btn small download-images-button" id="downloadImagesButton" type="button" hidden>↓ 下载 Excel</button>
+            <div class="image-grid" id="imageGrid"></div>
+          </details>
+        </section>
+
+        <section class="summary-grid" aria-label="规则统计">
+          <div class="summary-card">
+            <div class="summary-label">图片版本</div>
+            <div class="summary-value" id="versionCount">1</div>
+            <div class="summary-help">当前材质下的版本总数</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">已启用版本</div>
+            <div class="summary-value" id="enabledCount">1</div>
+            <div class="summary-help">实际生效的图片规则</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">尺寸分组</div>
+            <div class="summary-value" id="sizeCount">4</div>
+            <div class="summary-help">按相同顺序合并展示</div>
+          </div>
+          <div class="summary-card">
+            <div class="summary-label">最多图片槽位</div>
+            <div class="summary-value">10</div>
+            <div class="summary-help">主图 + 其他图 1–8 + 样本图</div>
+          </div>
+        </section>
+
+        <section class="workspace">
+          <div class="panel">
+            <div class="panel-head">
+              <h3 class="panel-title">版本列表</h3>
+              <span class="count-badge" id="versionBadge">1 个</span>
+            </div>
+            <div class="version-list" id="versionList"></div>
+          </div>
+
+          <div class="panel" id="detailPanel">
+            <div class="detail-head">
+              <div class="detail-title-row">
+                <div>
+                  <h3 class="version-title" id="versionTitle">当前脚本规则 v1</h3>
+                  <p id="versionDescription">从现有 Python 图片匹配逻辑整理</p>
+                </div>
+                <div class="detail-actions">
+                  <label class="switch-wrap">启用 <button class="switch on" id="versionSwitch" type="button" role="switch" aria-checked="true"></button></label>
+                  <button class="btn small" id="renameVersionButton" type="button">重命名</button>
+                  <button class="btn small" id="duplicateButton" type="button">复制版本</button>
+                  <button class="btn small danger" id="deleteButton" type="button">删除</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="rule-toolbar">
+              <div class="size-tabs" id="sizeTabs" role="tablist"></div>
+              <label class="search-wrap">
+                <span>⌕</span>
+                <input id="ruleSearch" type="search" placeholder="搜索图片名称或槽位">
+              </label>
+            </div>
+
+            <div class="rule-context">
+              <span class="context-chip" id="activeSizeChip">2X3</span>
+              <input class="custom-size" id="customSize" placeholder="实际尺寸，如 6X9" aria-label="其他尺寸的实际尺寸" hidden>
+              <span id="contextText">该尺寸共配置 8 个有效图片槽位</span>
+            </div>
+
+            <div class="rule-table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="seq">拖动</th>
+                    <th class="target">写入字段</th>
+                    <th class="thumb-col">SKC 缩略图</th>
+                    <th>匹配图片名称 / 数据来源</th>
+                    <th class="match-type">匹配方式</th>
+                  </tr>
+                </thead>
+                <tbody id="ruleTableBody"></tbody>
+              </table>
+            </div>
+            <div class="foot-note">拖动图片行调整顺序；缩略图跟随图片规则移动。版本、名称、启停和图片规则保存到数据库，所有登录用户共享。同一平台和材质最多启用一个版本；多人同时修改时会检查冲突。这里的配置尚未接入正式上架脚本。</div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="versionDialog">
+    <form method="dialog" id="versionForm">
+      <div class="dialog-head">
+        <h3>新建图片版本</h3>
+        <p>新版本默认关闭，并复制当前版本的全部尺寸规则。</p>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="newVersionName">版本名称</label>
+          <input id="newVersionName" name="name" maxlength="40" placeholder="例如：2026 秋季场景图 v2" required>
+        </div>
+        <div class="field">
+          <label for="newVersionDescription">版本说明</label>
+          <input id="newVersionDescription" name="description" maxlength="80" placeholder="说明此版本的使用场景">
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" value="cancel" type="button" id="cancelDialog">取消</button>
+        <button class="btn primary" value="default" type="submit">创建版本</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="renameVersionDialog" aria-labelledby="renameVersionHeading">
+    <form id="renameVersionForm">
+      <div class="dialog-head">
+        <h3 id="renameVersionHeading">重命名图片版本</h3>
+        <p>只修改版本名称，保留启用状态和全部图片顺序。</p>
+      </div>
+      <div class="dialog-body">
+        <div class="field">
+          <label for="renameVersionName">版本名称（1–40 个字符）</label>
+          <input id="renameVersionName" name="name" maxlength="40" required autocomplete="off" aria-describedby="renameVersionError">
+        </div>
+        <p id="renameVersionError" role="alert"></p>
+      </div>
+      <div class="dialog-actions">
+        <button class="btn" id="cancelRenameVersion" type="button">取消</button>
+        <button class="btn primary" id="saveRenameVersion" type="submit">保存名称</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+
+  <dialog id="passwordDialog">
+    <form id="passwordForm">
+      <div class="dialog-head"><h3>修改密码</h3><p>修改成功后，所有已登录设备将退出，需要重新登录。</p></div>
+      <div class="dialog-body">
+        <div class="field"><label for="currentPassword">当前密码</label><input id="currentPassword" type="password" autocomplete="current-password" required></div>
+        <div class="field"><label for="newPassword">新密码（12–128 位）</label><input id="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+        <div class="field"><label for="confirmPassword">确认新密码</label><input id="confirmPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></div>
+        <p id="passwordError" role="alert"></p>
+      </div>
+      <div class="dialog-actions"><button class="btn" id="cancelPassword" type="button">取消</button><button class="btn primary" id="savePassword" type="submit">修改并退出</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="imageDialog">
+    <div class="dialog-actions"><a class="btn" id="imageOriginal" target="_blank" rel="noopener noreferrer">打开阿里云原图</a><button class="btn" id="closeImage" type="button">关闭</button></div>
+    <img class="large-image" id="largeImage" alt="图片预览" referrerpolicy="no-referrer">
+    <p id="imageCaption"></p>
+  </dialog>
+
+  <script>
+    const STORAGE_KEY = "image-rule-platform-versions-v4";
+    const platforms = { amazon: "Amazon", wayfair: "Wayfair", walmart: "Walmart" };
+    const slots = [
+      "主图片 URL", "其他图片 URL1", "其他图片 URL2", "其他图片 URL3", "其他图片 URL4",
+      "其他图片 URL5", "其他图片 URL6", "其他图片 URL7", "其他图片 URL8", "样本图片 URL"
+    ];
+
+    const rule = (primary = "", alternatives = [], type = "文件名") => ({ primary, alternatives, type });
+    const blank = () => rule("留空", [], "不写入");
+    const sample = rule("特殊尺寸的样本图片", [], "图片类型");
+    const namedSample = rule("样本图片", ["SWATCH", "SWACH", "SWITCH", "SWICH"], "优先匹配");
+    const complete = (partial, sampleRule = sample) => Object.fromEntries(
+      slots.map(slot => [slot, partial[slot] || (slot === "样本图片 URL" ? sampleRule : blank())])
+    );
+
+    const baseMaterials = {
+      rug: {
+        name: "印花地毯",
+        icon: "毯",
+        hint: "7 类尺寸规则",
+        groups: [
+          {
+            label: "2X3",
+            sizes: ["2X3"],
+            rules: complete({
+              "主图片 URL": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配"),
+              "其他图片 URL1": rule("2X3 白底图", [], "尺寸+类型"),
+              "其他图片 URL2": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL3": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL4": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL5": rule("2X5 主图片1", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X5 其他图片1", [], "尺寸+类型")
+            })
+          },
+          {
+            label: "2X5",
+            sizes: ["2X5"],
+            rules: complete({
+              "主图片 URL": rule("2X5 主图片", [], "尺寸+类型"),
+              "其他图片 URL1": rule("2X5 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL2": rule("2X5 白底图", [], "尺寸+类型"),
+              "其他图片 URL3": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL4": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL5": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配")
+            })
+          },
+          {
+            label: "2X6",
+            sizes: ["2X6"],
+            rules: complete({
+              "主图片 URL": rule("2X6 主图片", [], "尺寸+类型"),
+              "其他图片 URL1": rule("2X5 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL2": rule("2X6 白底图", ["2X5 白底图"], "优先匹配"),
+              "其他图片 URL3": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL4": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL5": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配")
+            })
+          },
+          {
+            label: "2X7",
+            sizes: ["2X7"],
+            rules: complete({
+              "主图片 URL": rule("2X7 主图片", [], "尺寸+类型"),
+              "其他图片 URL1": rule("2X5 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL2": rule("2X7 白底图", ["2X5 白底图"], "优先匹配"),
+              "其他图片 URL3": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL4": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL5": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配")
+            })
+          },
+          {
+            label: "5X7",
+            sizes: ["5X7"],
+            rules: complete({
+              "主图片 URL": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL1": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL2": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL3": rule("5X7 白底图", [], "尺寸+类型"),
+              "其他图片 URL4": rule("2X5 主图片1", [], "尺寸+类型"),
+              "其他图片 URL5": rule("2X5 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配")
+            })
+          },
+          {
+            label: "8X10",
+            sizes: ["8X10"],
+            rules: complete({
+              "主图片 URL": rule("5X7 或 120X170 主图片1", [], "尺寸+类型"),
+              "其他图片 URL1": rule("5X7 或 120X170 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL2": rule("5X7 或 120X170 其他图片2", [], "尺寸+类型"),
+              "其他图片 URL3": rule("5X7 白底图", [], "尺寸+类型"),
+              "其他图片 URL4": rule("2X5 主图片1", [], "尺寸+类型"),
+              "其他图片 URL5": rule("2X5 其他图片1", [], "尺寸+类型"),
+              "其他图片 URL6": rule("2X3门口", ["2X3玄关", "2X3 主图片"], "优先匹配")
+            })
+          },
+          {
+            label: "其他尺寸",
+            sizes: ["其他"],
+            rules: complete({
+              "主图片 URL": rule("当前尺寸主图片", [], "尺寸+类型")
+            })
+          }
+        ]
+      },
+      kitchen: {
+        name: "仿羊绒厨房垫",
+        icon: "厨",
+        hint: "全尺寸固定规则",
+        groups: [
+          {
+            label: "固定图片顺序",
+            sizes: ["全部尺寸"],
+            rules: complete({
+              "主图片 URL": rule("20X32+20X48厨房垫"),
+              "其他图片 URL1": rule("封面图2X5厨房", ["2X5厨房", "2X6厨房", "封面图2X6厨房"], "四选一"),
+              "其他图片 URL2": rule("封面图2X3门口", ["2X3门口"], "二选一"),
+              "其他图片 URL3": rule("2X5走廊"),
+              "其他图片 URL4": rule("120X170单椅"),
+              "其他图片 URL5": rule("2X5尺寸白底图", ["白底图2X5", "2X5白底图"], "三选一")
+            }, namedSample)
+          }
+        ]
+      },
+      outdoor: {
+        name: "三明治户外垫",
+        icon: "户",
+        hint: "6 类尺寸规则",
+        groups: [
+          {
+            label: "2.5X8",
+            sizes: ["2.5X8"],
+            rules: complete({
+              "主图片 URL": rule("2.5X8户外走廊"),
+              "其他图片 URL1": rule("白底图2X5"),
+              "其他图片 URL2": rule("8X10户外庭院"),
+              "其他图片 URL3": rule("5X7户外庭院"),
+              "其他图片 URL4": rule("3X5户外门口"),
+              "其他图片 URL5": rule("封面图2X5厨房", ["2X5厨房", "2X6厨房", "封面图2X6厨房"], "四选一"),
+              "其他图片 URL6": rule("2X5走廊")
+            }, namedSample)
+          },
+          {
+            label: "3X5",
+            sizes: ["3X5"],
+            rules: complete({
+              "主图片 URL": rule("3X5户外门口"),
+              "其他图片 URL1": rule("白底图120X170"),
+              "其他图片 URL2": rule("8X10户外庭院"),
+              "其他图片 URL3": rule("5X7户外庭院"),
+              "其他图片 URL4": rule("2.5X8户外走廊"),
+              "其他图片 URL5": rule("120X170单椅"),
+              "其他图片 URL6": rule("封面图5X7客厅", ["5X7客厅"], "二选一"),
+              "其他图片 URL7": rule("5X7卧室")
+            }, namedSample)
+          },
+          {
+            label: "5X7 / 6X9",
+            sizes: ["5X7", "6X9"],
+            rules: complete({
+              "主图片 URL": rule("5X7户外庭院"),
+              "其他图片 URL1": rule("白底图5X7"),
+              "其他图片 URL2": rule("8X10户外庭院"),
+              "其他图片 URL3": rule("3X5户外门口"),
+              "其他图片 URL4": rule("2.5X8户外走廊"),
+              "其他图片 URL5": rule("封面图5X7客厅", ["5X7客厅"], "二选一"),
+              "其他图片 URL6": rule("120X170单椅"),
+              "其他图片 URL7": rule("5X7卧室")
+            }, namedSample)
+          },
+          {
+            label: "8X10 / 9X12",
+            sizes: ["8X10", "9X12"],
+            rules: complete({
+              "主图片 URL": rule("8X10户外庭院"),
+              "其他图片 URL1": rule("白底图5X7"),
+              "其他图片 URL2": rule("5X7户外庭院"),
+              "其他图片 URL3": rule("3X5户外门口"),
+              "其他图片 URL4": rule("2.5X8户外走廊"),
+              "其他图片 URL5": rule("封面图5X7客厅", ["5X7客厅"], "二选一"),
+              "其他图片 URL6": rule("120X170单椅"),
+              "其他图片 URL7": rule("5X7卧室")
+            }, namedSample)
+          }
+        ]
+      }
+    };
+
+    const clone = value => JSON.parse(JSON.stringify(value));
+    const normalizeGroupSize = value => value.toUpperCase().replace(/×/g, "X").replace(/\s+/g, "");
+    function splitOutdoorSizeGroups(groups, selectedIndex = 0) {
+      const pairs = [["5X7", "6X9"], ["8X10", "9X12"]];
+      const expanded = [];
+      let selectedGroupIndex = 0;
+      groups.forEach((group, index) => {
+        if (index === selectedIndex) selectedGroupIndex = expanded.length;
+        const sizes = group.sizes.map(normalizeGroupSize);
+        const shouldSplit = sizes.length === 2 && new Set(sizes).size === 2
+          && pairs.some(pair => sizes.every(size => pair.includes(size)));
+        if (!shouldSplit) {
+          expanded.push(clone(group));
+          return;
+        }
+        for (const size of sizes) {
+          const separate = clone(group);
+          separate.label = size;
+          separate.sizes = [size];
+          for (const item of Object.values(separate.rules)) {
+            // 来源槽位随拖动保留；只转换原合并组自身的尺寸来源。
+            const source = item.source;
+            if (source?.material === baseMaterials.outdoor.name
+                && typeof source.size === "string"
+                && normalizeGroupSize(source.size) === sizes[0]) source.size = size;
+          }
+          expanded.push(separate);
+        }
+      });
+      return { groups: expanded, selectedGroupIndex };
+    }
+    baseMaterials.outdoor.groups = splitOutdoorSizeGroups(baseMaterials.outdoor.groups).groups;
+
+    // 来源标识与规则一起移动，以保证拖动后缩略图仍对应原图片。
+    const ruleSignature = item => JSON.stringify([item.primary, item.alternatives || [], item.type]);
+    for (const item of Object.values(baseMaterials)) {
+      for (const group of item.groups) {
+        for (const slot of slots) {
+          if (group.rules[slot].primary !== "留空") {
+            group.rules[slot].source = { material: item.name, size: group.sizes[0], slot };
+          }
+        }
+      }
+    }
+    const initialMaterials = (platform = "amazon") => Object.fromEntries(
+      Object.entries(baseMaterials).map(([key, material]) => [key, {
+        selectedVersionId: `${key}-v1`,
+        selectedGroupIndex: 0,
+        versions: [{
+          id: `${key}-v1`,
+          name: platform === "amazon" ? "当前脚本规则 v1" : `${platforms[platform]} 图片草稿 v1`,
+          description: platform === "amazon" ? "从现有 Python 图片匹配逻辑整理" : "参考 Amazon 顺序；平台上传字段待确认",
+          enabled: platform === "amazon",
+          updatedAt: "刚刚同步",
+          groups: clone(material.groups)
+        }]
+      }])
+    );
+    const initialState = () => ({
+      schemaVersion: 4,
+      activePlatform: "amazon",
+      activeMaterial: "rug",
+      platforms: Object.fromEntries(Object.keys(platforms).map(key => [key, { materials: initialMaterials(key) }]))
+    });
+
+    function migrateState(saved) {
+      if (!saved || typeof saved !== "object") throw new Error("配置格式无效");
+      const next = initialState();
+      next.activeMaterial = Object.hasOwn(baseMaterials, saved.activeMaterial) ? saved.activeMaterial : "rug";
+      next.activePlatform = Object.hasOwn(platforms, saved.activePlatform) ? saved.activePlatform : "amazon";
+      let importedCount = 0;
+      for (const platform of Object.keys(platforms)) {
+        const materials = saved.platforms?.[platform]?.materials || (platform === "amazon" ? saved.materials : null);
+        if (!materials) continue;
+        for (const key of Object.keys(baseMaterials)) {
+          const stored = materials[key];
+          if (!stored) continue;
+          if (!Array.isArray(stored.versions) || !stored.versions.length || stored.versions.length > 100) throw new Error("版本列表无效");
+          const clean = clone(stored);
+          let activeFound = false;
+          const ids = new Set();
+          const migratedSelection = new Map();
+          for (const version of clean.versions) {
+            if (typeof version.id !== "string" || ids.has(version.id)) throw new Error("版本标识无效");
+            ids.add(version.id);
+            if (typeof version.name !== "string" || !Array.isArray(version.groups) || !version.groups.length || version.groups.length > 50) throw new Error("版本格式无效");
+            version.name = version.name.trim().slice(0, 40) || "未命名版本";
+            version.description = String(version.description || "").slice(0, 160);
+            version.enabled = Boolean(version.enabled) && !activeFound;
+            if (version.enabled) activeFound = true;
+            for (const group of version.groups) {
+              if (typeof group.label !== "string" || !Array.isArray(group.sizes) || !group.sizes.length || !group.sizes.every(size => typeof size === "string")) throw new Error("尺寸分组无效");
+              for (const slot of slots) {
+                const item = group.rules?.[slot];
+                if (!item || typeof item.primary !== "string" || typeof item.type !== "string" || !Array.isArray(item.alternatives) || !item.alternatives.every(text => typeof text === "string")) throw new Error("图片规则无效");
+              }
+            }
+            if (key === "outdoor") {
+              const migrated = splitOutdoorSizeGroups(version.groups, clean.selectedGroupIndex);
+              version.groups = migrated.groups;
+              migratedSelection.set(version.id, migrated.selectedGroupIndex);
+              if (version.groups.length > 50) throw new Error("尺寸分组过多");
+            }
+            for (const group of version.groups) {
+              for (const slot of slots) {
+                const item = group.rules[slot];
+                if (!item.source && item.primary !== "留空") {
+                  const base = baseMaterials[key].groups.find(candidate => candidate.label === group.label || candidate.sizes.includes(group.sizes[0]));
+                  const original = Object.values(base?.rules || {}).find(candidate => ruleSignature(candidate) === ruleSignature(item));
+                  if (original?.source) item.source = clone(original.source);
+                }
+              }
+            }
+          }
+          if (!ids.has(clean.selectedVersionId)) clean.selectedVersionId = clean.versions[0].id;
+          const selected = clean.versions.find(version => version.id === clean.selectedVersionId);
+          if (key === "outdoor") clean.selectedGroupIndex = migratedSelection.get(selected.id);
+          if (!Number.isInteger(clean.selectedGroupIndex) || clean.selectedGroupIndex < 0 || clean.selectedGroupIndex >= selected.groups.length) clean.selectedGroupIndex = 0;
+          next.platforms[platform].materials[key] = clean;
+          importedCount += clean.versions.length;
+        }
+      }
+      if (!importedCount) throw new Error("未找到图片版本数据");
+      return next;
+    }
+
+    function versionsFromState(value) {
+      return Object.keys(platforms).flatMap(platform => Object.keys(baseMaterials).flatMap(material =>
+        value.platforms[platform].materials[material].versions.map(version => ({
+          platform, material, id: version.id, name: version.name, description: version.description || "",
+          enabled: version.enabled, groups: clone(version.groups)
+        }))));
+    }
+
+    function viewPreferences(value) {
+      return { activePlatform: value.activePlatform, activeMaterial: value.activeMaterial,
+        platforms: Object.fromEntries(Object.keys(platforms).map(platform => [platform, {
+          materials: Object.fromEntries(Object.keys(baseMaterials).map(material => {
+            const current = value.platforms[platform].materials[material];
+            return [material, { selectedVersionId: current.selectedVersionId, selectedGroupIndex: current.selectedGroupIndex }];
+          }))
+        }])) };
+    }
+
+    function stateFromVersions(versions, preferences = {}) {
+      if (!Array.isArray(versions) || !versions.length) throw new Error("共享版本数据为空。");
+      if (!preferences || typeof preferences !== "object" || Array.isArray(preferences)) preferences = {};
+      const next = initialState();
+      const grouped = new Map();
+      for (const version of versions) {
+        if (!Object.hasOwn(platforms, version.platform) || !Object.hasOwn(baseMaterials, version.material)) throw new Error("共享版本的平台或材质不支持。");
+        const key = `${version.platform}:${version.material}`;
+        if (!grouped.has(key)) grouped.set(key, []);
+        grouped.get(key).push({ id: version.id, name: version.name, description: version.description,
+          enabled: version.enabled, groups: clone(version.groups), updatedAt: version.updatedAt });
+      }
+      for (const platform of Object.keys(platforms)) for (const material of Object.keys(baseMaterials)) {
+        const group = next.platforms[platform].materials[material];
+        group.versions = grouped.get(`${platform}:${material}`);
+        if (!group.versions) throw new Error("共享版本缺少平台或材质，请检查数据库配置完整性。");
+        Object.assign(group, {
+          selectedVersionId: preferences.platforms?.[platform]?.materials?.[material]?.selectedVersionId,
+          selectedGroupIndex: preferences.platforms?.[platform]?.materials?.[material]?.selectedGroupIndex
+        });
+      }
+      next.activePlatform = preferences.activePlatform;
+      next.activeMaterial = preferences.activeMaterial;
+      return migrateState(next);
+    }
+
+    let state, currentUser, csrfToken = "", userStorageKey = "", actionPending = false, sessionCheckPending = false;
+    let sharedRevision = "", sharedReady = false, loadingVersions = false, legacyState = null, legacyRaw = "";
+
+    const $ = selector => document.querySelector(selector);
+    const material = () => baseMaterials[state.activeMaterial];
+    const materialState = () => state.platforms[state.activePlatform].materials[state.activeMaterial];
+    const selectedVersion = () => materialState().versions.find(v => v.id === materialState().selectedVersionId) || materialState().versions[0];
+    const selectedGroup = () => selectedVersion()?.groups[materialState().selectedGroupIndex] || selectedVersion()?.groups[0];
+    const canEdit = () => Boolean(currentUser && (currentUser.role === "admin" || (currentUser.role !== "readonly" && (currentUser.permissions || []).includes("images.edit"))));
+
+    function save() {
+      if (!currentUser || !userStorageKey) return false;
+      // Only view preferences stay device-local; never overwrite the old local
+      // versions, so they remain available for explicit migration/backup.
+      try { localStorage.setItem(`${userStorageKey}:view`, JSON.stringify(viewPreferences(state))); return true; }
+      catch (_) { return false; }
+    }
+
+    function requireLogin() {
+      currentUser = null;
+      document.body.classList.remove("authenticated");
+      document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+      $("#passwordForm").reset();
+      $("#authLoading").hidden = false;
+      $("#authLoading").textContent = "登录已失效，正在返回登录页…";
+      preview.controller?.abort();
+      preview.data = null;
+      preview.imagesByUrl.clear();
+      $("#largeImage").removeAttribute("src");
+      location.replace("/login");
+    }
+
+    async function apiRequest(path, options = {}) {
+      const response = await fetch(path, {
+        credentials: "same-origin", cache: "no-store", ...options,
+        headers: { Accept: "application/json", ...(options.body ? { "Content-Type": "application/json", "X-CSRF-Token": csrfToken } : {}), ...options.headers }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.status === 401) requireLogin();
+      if (!response.ok) {
+        const error = new Error(data.error || (response.status === 413 ? "配置超过 1 MB，请减少版本数量。" : "请求失败，请重试。"));
+        error.status = response.status;
+        throw error;
+      }
+      return data;
+    }
+
+    function actionContext(extra = {}) {
+      return Object.fromEntries(Object.entries({
+        platform: state.activePlatform, material: material().name,
+        version_id: selectedVersion()?.id || "", version_name: selectedVersion()?.name || "",
+        group: selectedGroup()?.label || "", ...extra
+      }).map(([key, value]) => [key, String(value).slice(0, 160)]));
+    }
+
+    function updateSharedControls(message = "") {
+      $("#sharedEmptyNotice").hidden = sharedReady || !sharedRevision;
+      $("#initializeLegacyButton").hidden = !legacyState;
+      $("#legacyNotice").hidden = !legacyRaw;
+      document.querySelector(".workspace").inert = !sharedReady;
+      for (const id of ["#newVersionButton", "#importButton", "#resetButton"]) $(id).disabled = !sharedReady || !canEdit();
+      $("#databaseStatus").textContent = message || (sharedReady ? (canEdit() ? "数据库已同步 · 所有登录用户共享" : "数据库已同步 · 当前账号只读") : "共享版本尚未初始化");
+    }
+
+    async function loadSharedVersions() {
+      if (loadingVersions) return;
+      loadingVersions = true;
+      document.querySelector(".app-shell").inert = true;
+      try {
+        const data = await apiRequest("/api/versions");
+        if (!currentUser) return;
+        if (typeof data.revision !== "string" || !/^[a-f0-9]{64}$/.test(data.revision) || !Array.isArray(data.versions)) throw new Error("共享版本响应无效。");
+        let preferences = state || {};
+        if (!state) {
+          try { preferences = JSON.parse(localStorage.getItem(`${userStorageKey}:view`) || "{}"); } catch (_) { /* local preferences are optional */ }
+        }
+        const next = data.versions.length ? stateFromVersions(data.versions, preferences) : initialState();
+        state = next;
+        sharedRevision = data.revision;
+        sharedReady = data.versions.length > 0;
+        render();
+        updateSharedControls();
+      } catch (error) {
+        sharedReady = false;
+        sharedRevision = "";
+        if (state) updateSharedControls("读取失败，请刷新共享版本");
+        throw error;
+      } finally {
+        loadingVersions = false;
+        if (!actionPending) document.querySelector(".app-shell").inert = false;
+      }
+    }
+
+    // Version edits and audit are committed in one database transaction. Never
+    // publish a success message or cache a draft before the PUT succeeds.
+    async function runAction(action, details, apply) {
+      if (actionPending || loadingVersions || !currentUser) return false;
+      const mutation = action.startsWith("version.") || ["config.import", "config.initialize"].includes(action);
+      if (mutation && !canEdit()) {
+        showToast("当前账号为只读账号，只能查看版本和预览 SKC。");
+        return false;
+      }
+      if (mutation && !sharedReady && !(action === "config.initialize" && sharedRevision)) {
+        showToast("请先读取或初始化共享版本。");
+        return false;
+      }
+      const before = clone(state);
+      actionPending = true;
+      document.querySelector(".app-shell").inert = true;
+      try {
+        let message;
+        if (mutation) {
+          $("#databaseStatus").textContent = "正在保存到数据库…";
+          message = await apply();
+          const body = JSON.stringify({ revision: sharedRevision, action, versions: versionsFromState(state) });
+          if (new TextEncoder().encode(body).length > 1_000_000) throw Object.assign(new Error("配置超过 1 MB，请减少版本数量。"), { status: 413 });
+          const data = await apiRequest("/api/versions", { method: "PUT", body });
+          if (!currentUser) { state = before; return false; }
+          if (typeof data.revision !== "string" || !/^[a-f0-9]{64}$/.test(data.revision)) throw new Error("保存响应无效，请重新读取共享版本。");
+          state = stateFromVersions(data.versions, state);
+          sharedRevision = data.revision;
+          sharedReady = true;
+          save();
+          render();
+          updateSharedControls();
+        } else {
+          await apiRequest("/api/activity", { method: "POST", body: JSON.stringify({ action, details: actionContext(details) }) });
+          if (!currentUser) return false;
+          message = await apply();
+        }
+        if (typeof message === "string") showToast(message);
+        return true;
+      } catch (error) {
+        state = before;
+        if (renameTarget) renameTarget = materialState().versions.find(version => version.id === renameTarget.id) || null;
+        if (mutation && error.status === 409 && currentUser) {
+          $("#renameVersionDialog").close();
+          try {
+            await loadSharedVersions();
+            showToast("共享版本已被其他用户修改，已读取最新内容，请重新操作。");
+          } catch (_) { showToast("共享版本有更新，但重新读取失败，请刷新页面。"); }
+        } else {
+          if (mutation && (!error.status || error.status >= 500)) { sharedReady = false; sharedRevision = ""; }
+          if (currentUser) {
+            render();
+            updateSharedControls(mutation ? "未确认保存成功，请刷新共享版本后重试" : "");
+          }
+          showToast(`操作未完成：${error.message}`);
+        }
+        return false;
+      } finally {
+        actionPending = false;
+        document.querySelector(".app-shell").inert = false;
+      }
+    }
+
+    async function checkSession(initial = false) {
+      if (sessionCheckPending) return;
+      sessionCheckPending = true;
+      try {
+        const data = await apiRequest("/api/auth/session");
+        if (!data.user || (currentUser && String(currentUser.id) !== String(data.user.id))) {
+          requireLogin();
+          return;
+        }
+        currentUser = data.user;
+        if (currentUser.role !== "admin" && !(currentUser.permissions || []).includes("images.view")) { location.replace("/"); return; }
+        csrfToken = data.csrf_token;
+        $("#currentUser").textContent = `${currentUser.display_name || currentUser.username} · ${currentUser.role === "admin" ? "管理员" : currentUser.role === "readonly" ? "只读用户" : "用户"}`;
+        $("#adminLink").hidden = currentUser.role !== "admin";
+        $("#ordersLink").hidden = currentUser.role !== "admin" && !(currentUser.permissions || []).includes("orders.view");
+        if (initial) {
+          userStorageKey = `${STORAGE_KEY}:user:${currentUser.id}`;
+          try {
+            legacyRaw = localStorage.getItem(userStorageKey) || "";
+            legacyState = legacyRaw ? migrateState(JSON.parse(legacyRaw)) : null;
+          } catch (_) { legacyState = null; }
+          await loadSharedVersions();
+          $("#authLoading").hidden = true;
+          document.body.classList.add("authenticated");
+        } else if (!actionPending && !loadingVersions && !document.querySelector("dialog[open]")) {
+          await loadSharedVersions();
+        }
+      } catch (error) {
+        if (initial) $("#authLoading").textContent = `无法读取登录状态或共享版本：${error.message} 请刷新页面重试。`;
+        else showToast(`同步失败：${error.message}`);
+      } finally { sessionCheckPending = false; }
+    }
+
+    $("#reloadVersionsButton").addEventListener("click", async () => {
+      if (actionPending || loadingVersions) return;
+      try { await loadSharedVersions(); showToast("已重新读取数据库共享版本。"); }
+      catch (error) { showToast(`读取失败：${error.message}`); }
+    });
+    async function initializeShared(useLegacy) {
+      if (sharedReady || !sharedRevision || (useLegacy && !legacyState)) return;
+      if (!confirm(useLegacy ? "将当前账号在这台浏览器保存的旧版本作为共享初始配置，所有登录用户均可查看和修改。是否继续？" : "将默认规则作为所有登录用户的共享初始配置，是否继续？")) return;
+      return runAction("config.initialize", {}, () => {
+        state = useLegacy ? clone(legacyState) : initialState();
+        return "共享版本已保存到数据库。";
+      });
+    }
+    $("#initializeDefaultButton").addEventListener("click", () => initializeShared(false));
+    $("#initializeLegacyButton").addEventListener("click", () => initializeShared(true));
+    $("#exportLegacyButton").addEventListener("click", () => {
+      if (!legacyRaw) return;
+      const url = URL.createObjectURL(new Blob([legacyRaw], { type: "application/json;charset=utf-8" }));
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = "图片版本_本机旧配置备份.json";
+      anchor.click();
+      URL.revokeObjectURL(url);
+    });
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
+    }
+
+    function showToast(message) {
+      const toast = $("#toast");
+      toast.textContent = message;
+      toast.classList.add("show");
+      clearTimeout(showToast.timer);
+      showToast.timer = setTimeout(() => toast.classList.remove("show"), 2200);
+    }
+
+    function renderNav() {
+      $("#materialNav").innerHTML = Object.entries(baseMaterials).map(([key, item]) => {
+        const enabled = state.platforms[state.activePlatform].materials[key].versions.some(version => version.enabled);
+        return `<button class="material-button ${key === state.activeMaterial ? "active" : ""}" data-material="${key}" type="button">
+          <span class="material-icon">${item.icon}</span>
+          <span><span class="material-name">${item.name}</span><span class="material-meta">${item.hint}</span></span>
+          ${enabled ? '<span class="nav-status" title="已有启用版本"></span>' : ""}
+        </button>`;
+      }).join("");
+      document.querySelectorAll("[data-material]").forEach(button => button.addEventListener("click", () => {
+        runAction("navigation.change", { material: baseMaterials[button.dataset.material].name }, () => {
+          state.activeMaterial = button.dataset.material;
+          $("#ruleSearch").value = "";
+          save();
+          render();
+        });
+      }));
+    }
+
+    function renderSummary() {
+      const current = materialState();
+      $("#pageTitle").textContent = `${platforms[state.activePlatform]} · ${material().name}`;
+      $("#versionCount").textContent = current.versions.length;
+      $("#enabledCount").textContent = current.versions.filter(version => version.enabled).length;
+      $("#sizeCount").textContent = selectedVersion()?.groups.length || 0;
+      $("#versionBadge").textContent = `${current.versions.length} 个`;
+    }
+
+    function renderVersions() {
+      const current = materialState();
+      if (!current.versions.length) {
+        $("#versionList").innerHTML = '<div class="empty-state">还没有图片版本<br>点击右上角“新建版本”开始配置</div>';
+        return;
+      }
+      $("#versionList").innerHTML = current.versions.map(version => `
+        <button class="version-card ${version.id === current.selectedVersionId ? "selected" : ""}" data-version="${escapeHtml(version.id)}" type="button">
+          <div class="version-row">
+            <span class="version-name">${escapeHtml(version.name)}</span>
+            <span class="status-pill ${version.enabled ? "on" : "off"}">${version.enabled ? "已启用" : "已关闭"}</span>
+          </div>
+          <div class="version-desc">${escapeHtml(version.description || "暂无说明")}</div>
+          <div class="version-time">${escapeHtml(version.updatedAt || "待保存")}</div>
+        </button>`).join("");
+      document.querySelectorAll("[data-version]").forEach(button => button.addEventListener("click", () => {
+        const nextVersion = current.versions.find(item => item.id === button.dataset.version);
+        runAction("navigation.change", { version_id: nextVersion.id, version_name: nextVersion.name }, () => {
+          current.selectedVersionId = nextVersion.id;
+          current.selectedGroupIndex = 0;
+          save();
+          render();
+        });
+      }));
+    }
+
+    function renderDetail() {
+      const version = selectedVersion();
+      if (!version) {
+        $("#detailPanel").style.display = "none";
+        return;
+      }
+      $("#detailPanel").style.display = "block";
+      $("#versionTitle").textContent = version.name;
+      $("#versionDescription").textContent = version.description || "暂无版本说明";
+      const switchButton = $("#versionSwitch");
+      switchButton.classList.toggle("on", version.enabled);
+      switchButton.setAttribute("aria-checked", String(version.enabled));
+      $("#deleteButton").disabled = materialState().versions.length === 1 || !canEdit();
+      $("#versionSwitch").disabled = !canEdit();
+      $("#renameVersionButton").disabled = !canEdit();
+      $("#duplicateButton").disabled = !canEdit();
+
+      $("#sizeTabs").innerHTML = version.groups.map((group, index) => `
+        <button class="size-tab ${index === materialState().selectedGroupIndex ? "active" : ""}" data-group="${index}" type="button" role="tab">${escapeHtml(group.label)}</button>
+      `).join("");
+      document.querySelectorAll("[data-group]").forEach(button => button.addEventListener("click", () => {
+        const index = Number(button.dataset.group);
+        runAction("navigation.change", { group: version.groups[index].label }, () => {
+          materialState().selectedGroupIndex = index;
+          $("#ruleSearch").value = "";
+          save();
+          renderDetail();
+        });
+      }));
+      renderRules();
+    }
+
+    function renderRules() {
+      const group = selectedGroup();
+      if (!group) return;
+      const query = $("#ruleSearch").value.trim().toUpperCase();
+      const entries = slots.map((slot, index) => ({ slot, index, ...group.rules[slot] })).filter(item => {
+        const haystack = [item.slot, item.primary, ...(item.alternatives || []), item.type].join(" ").toUpperCase();
+        return !query || haystack.includes(query);
+      });
+      const configured = Object.values(group.rules).filter(item => item.primary !== "留空").length;
+      $("#activeSizeChip").textContent = group.label;
+      $("#customSize").hidden = group.sizes[0] !== "其他";
+      const matched = slots.filter(slot => matchedImage(group.rules[slot])).length;
+      $("#contextText").textContent = `适用尺寸：${group.sizes.join("、")} · ${configured} 个图片位置${preview.data ? ` · ${matched} 个已匹配` : ""}`;
+      $("#ruleTableBody").innerHTML = entries.length ? entries.map(item => `
+          <tr class="draggable-row ${item.primary === "留空" ? "blank-row" : ""}" draggable="${canEdit() ? "true" : "false"}" data-rule-index="${item.index}" title="${canEdit() ? "拖动调整图片顺序" : "只读账号不能调整图片顺序"}">
+          <td class="seq"><span class="drag-cell"><span class="drag-handle" aria-hidden="true">⠿</span>${String(item.index + 1).padStart(2, "0")}</span></td>
+          <td class="target">${escapeHtml(slotLabel(item.slot))}</td>
+          <td class="thumb-col">${ruleThumbnail(item)}</td>
+          <td>
+            <div class="image-name">${escapeHtml(item.primary)}</div>
+            ${item.alternatives?.length ? `<div class="fallbacks">候选：${item.alternatives.map(escapeHtml).join(" → ")}</div>` : ""}
+            ${matchedImage(item) ? `<div class="resolved-name">${escapeHtml(matchedImage(item).name)}</div>` : ""}
+          </td>
+          <td class="match-type"><span class="type-pill">${escapeHtml(item.type)}</span></td>
+        </tr>`).join("") : '<tr><td colspan="5"><div class="empty-state">没有符合搜索条件的规则</div></td></tr>';
+      attachDragListeners();
+      attachImageListeners($("#ruleTableBody"));
+    }
+
+    let draggedRuleIndex = null;
+
+    function attachDragListeners() {
+      if (!canEdit()) return;
+      document.querySelectorAll(".draggable-row").forEach(row => {
+        row.addEventListener("dragstart", event => {
+          draggedRuleIndex = Number(row.dataset.ruleIndex);
+          row.classList.add("dragging");
+          event.dataTransfer.effectAllowed = "move";
+          event.dataTransfer.setData("text/plain", row.dataset.ruleIndex);
+        });
+        row.addEventListener("dragover", event => {
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          document.querySelectorAll(".drag-over").forEach(item => item.classList.remove("drag-over"));
+          row.classList.add("drag-over");
+        });
+        row.addEventListener("dragleave", () => row.classList.remove("drag-over"));
+        row.addEventListener("drop", event => {
+          event.preventDefault();
+          const targetIndex = Number(row.dataset.ruleIndex);
+          row.classList.remove("drag-over");
+          moveRule(draggedRuleIndex, targetIndex);
+        });
+        row.addEventListener("dragend", () => {
+          draggedRuleIndex = null;
+          document.querySelectorAll(".draggable-row").forEach(item => item.classList.remove("dragging", "drag-over"));
+        });
+      });
+    }
+
+    function moveRule(sourceIndex, targetIndex) {
+      if (!canEdit()) {
+        showToast("当前账号为只读账号，不能调整图片顺序。");
+        return false;
+      }
+      if (!Number.isInteger(sourceIndex) || !Number.isInteger(targetIndex) || sourceIndex < 0 || targetIndex < 0 || sourceIndex >= slots.length || targetIndex >= slots.length || sourceIndex === targetIndex) return;
+      const group = selectedGroup();
+      return runAction("version.reorder", { from_slot: slots[sourceIndex], to_slot: slots[targetIndex] }, () => {
+        const orderedRules = slots.map(slot => clone(group.rules[slot]));
+        const [movedRule] = orderedRules.splice(sourceIndex, 1);
+        orderedRules.splice(targetIndex, 0, movedRule);
+        slots.forEach((slot, index) => group.rules[slot] = orderedRules[index]);
+        selectedVersion().updatedAt = "刚刚修改";
+        return `已保存到数据库，图片已移动到“${slots[targetIndex]}”`;
+      });
+    }
+
+    function render() {
+      renderPlatforms();
+      renderNav();
+      renderSummary();
+      renderVersions();
+      renderDetail();
+    }
+
+    $("#ruleSearch").addEventListener("input", renderRules);
+
+    let renameTarget = null, renamePending = false;
+
+    async function renameVersion(version, rawName) {
+      const name = String(rawName || "").trim();
+      if (!name) throw new Error("版本名称不能为空。");
+      if (name.length > 40) throw new Error("版本名称不能超过 40 个字符。");
+      if (!currentUser || actionPending) return false;
+      if (!version || version !== selectedVersion()) throw new Error("当前版本已变化，请重新打开重命名窗口。");
+      if (name === version.name) return true;
+      return runAction("version.rename", { name }, () => {
+        version.name = name;
+        version.updatedAt = "刚刚修改";
+        return `已保存到数据库，版本重命名为“${name}”`;
+      });
+    }
+
+    $("#renameVersionButton").addEventListener("click", () => {
+      if (!currentUser || actionPending || renamePending) return;
+      renameTarget = selectedVersion();
+      if (!renameTarget) return;
+      $("#renameVersionName").value = renameTarget.name;
+      $("#renameVersionError").textContent = "";
+      $("#renameVersionDialog").showModal();
+      $("#renameVersionName").focus();
+      $("#renameVersionName").select();
+    });
+    $("#cancelRenameVersion").addEventListener("click", () => {
+      if (!renamePending) $("#renameVersionDialog").close();
+    });
+    $("#renameVersionDialog").addEventListener("cancel", event => {
+      if (renamePending) event.preventDefault();
+    });
+    $("#renameVersionDialog").addEventListener("close", () => {
+      renameTarget = null;
+      $("#renameVersionForm").reset();
+      $("#renameVersionError").textContent = "";
+    });
+    $("#renameVersionForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (renamePending) return;
+      renamePending = true;
+      $("#renameVersionError").textContent = "";
+      for (const id of ["#saveRenameVersion", "#cancelRenameVersion", "#renameVersionName"]) $(id).disabled = true;
+      $("#saveRenameVersion").textContent = "保存中…";
+      try {
+        if (await renameVersion(renameTarget, $("#renameVersionName").value)) {
+          $("#renameVersionDialog").close();
+        } else if (currentUser) {
+          $("#renameVersionError").textContent = "名称未修改，请检查提示后重试。";
+        }
+      } catch (error) {
+        $("#renameVersionError").textContent = error.message;
+      } finally {
+        renamePending = false;
+        for (const id of ["#saveRenameVersion", "#cancelRenameVersion", "#renameVersionName"]) $(id).disabled = false;
+        $("#saveRenameVersion").textContent = "保存名称";
+        if ($("#renameVersionDialog").open) $("#renameVersionName").focus();
+      }
+    });
+
+    $("#versionSwitch").addEventListener("click", () => {
+      const version = selectedVersion();
+      if (!version) return;
+      const next = !version.enabled;
+      runAction(next ? "version.enable" : "version.disable", {}, () => {
+        if (next) materialState().versions.forEach(item => item.enabled = false);
+        version.enabled = next;
+        version.updatedAt = "刚刚修改";
+        return next ? `已启用“${version.name}”，所有用户共享生效` : `已关闭“${version.name}”`;
+      });
+    });
+
+    async function createCopy(name, description) {
+      const source = selectedVersion();
+      const id = `${state.activePlatform}-${state.activeMaterial}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const version = {
+        id,
+        name,
+        description,
+        enabled: false,
+        updatedAt: "刚刚创建",
+        groups: clone(source?.groups || material().groups)
+      };
+      return runAction("version.create", { version_id: id, version_name: name, description }, () => {
+        materialState().versions.unshift(version);
+        materialState().selectedVersionId = id;
+        materialState().selectedGroupIndex = 0;
+      });
+    }
+
+    $("#duplicateButton").addEventListener("click", async () => {
+      const source = selectedVersion();
+      if (await createCopy(`${source.name} - 副本`.slice(0, 40), `复制自 ${source.name}`)) showToast("已复制为关闭状态的新版本");
+    });
+
+    $("#newVersionButton").addEventListener("click", () => {
+      $("#versionForm").reset();
+      $("#versionDialog").showModal();
+      setTimeout(() => $("#newVersionName").focus(), 0);
+    });
+
+    $("#cancelDialog").addEventListener("click", () => $("#versionDialog").close());
+    $("#versionForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      const name = $("#newVersionName").value.trim();
+      if (!name) return;
+      const description = $("#newVersionDescription").value.trim() || "基于当前规则创建";
+      if (await createCopy(name, description)) {
+        $("#versionDialog").close();
+        showToast("新版本已创建，当前为关闭状态");
+      }
+    });
+
+    $("#deleteButton").addEventListener("click", () => {
+      const current = materialState();
+      const version = selectedVersion();
+      if (!version || current.versions.length === 1) return;
+      if (!confirm(`确定删除共享版本“${version.name}”吗？此操作会删除数据库中的该版本，影响所有登录用户。`)) return;
+      runAction("version.delete", {}, () => {
+        current.versions = current.versions.filter(item => item.id !== version.id);
+        current.selectedVersionId = current.versions[0].id;
+        current.selectedGroupIndex = 0;
+        return "共享版本已从数据库删除。";
+      });
+    });
+
+    $("#resetButton").addEventListener("click", () => {
+      if (!confirm(`恢复 ${platforms[state.activePlatform]} / ${material().name} 的初始规则？该材质下的数据库共享版本将被替换并影响所有用户，其他平台与材质保持不变。`)) return;
+      runAction("version.reset", {}, () => {
+        state.platforms[state.activePlatform].materials[state.activeMaterial] = initialMaterials(state.activePlatform)[state.activeMaterial];
+        return "已恢复脚本规则并保存到数据库。";
+      });
+    });
+
+    $("#exportButton").addEventListener("click", () => {
+      runAction("config.export", {}, () => {
+        const payload = JSON.stringify({ exportedAt: new Date().toISOString(), ...state }, null, 2);
+        const blob = new Blob([payload], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `图片版本配置_${new Date().toISOString().slice(0, 10)}.json`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        showToast("配置已导出");
+      });
+    });
+
+    // 图片预览仅存于本次页面会话，不把阿里云签名链接写入版本配置。
+    const preview = { data: null, imagesByUrl: new Map(), loading: false, controller: null, requestId: 0 };
+    const normalizeSize = value => String(value || "").toUpperCase().replace(/×/g, "X").replace(/\s/g, "").replace(/(FEET|FOOT|FT|INCHES|INCH|IN)$/, "");
+    const normalizeImageKeyword = value => String(value || "").toUpperCase().replace(/×/g, "X").replace(/＋/g, "+").replace(/\s/g, "");
+
+    function slotLabel(slot) {
+      if (state.activePlatform === "amazon") return slot;
+      return slot === "主图片 URL" ? "主图" : slot === "样本图片 URL" ? "样本图" : `附图 ${slot.match(/\d+/)?.[0] || ""}`;
+    }
+
+    function renderPlatforms() {
+      $("#platformTabs").innerHTML = Object.entries(platforms).map(([key, name]) => `<button type="button" class="platform-tab ${key === state.activePlatform ? "active" : ""}" data-platform="${key}" aria-pressed="${key === state.activePlatform}"><span class="platform-dot ${key}"></span>${name}</button>`).join("");
+      $("#platformNote").textContent = state.activePlatform === "amazon"
+        ? "Amazon 图片位置对应当前上架字段；每个平台的版本与启用状态独立保存。"
+        : `${platforms[state.activePlatform]} 使用独立图片草稿，初始顺序参考 Amazon；上传字段、图片数量要求尚待确认。`;
+      document.querySelectorAll("[data-platform]").forEach(button => button.addEventListener("click", () => {
+        runAction("navigation.change", { platform: button.dataset.platform }, () => {
+          state.activePlatform = button.dataset.platform;
+          $("#ruleSearch").value = "";
+          save();
+          render();
+        });
+      }));
+    }
+
+    function safeImageUrl(value) {
+      try {
+        const url = new URL(value);
+        return ["https:", "http:"].includes(url.protocol) && !url.username ? url.href : "";
+      } catch (_) { return ""; }
+    }
+
+    function matchedImage(item) {
+      if (!preview.data || preview.loading || item.primary === "留空") return null;
+      if (item.source) {
+        const source = item.source;
+        const size = source.size === "其他" ? normalizeSize($("#customSize").value) : source.size;
+        const materialMatches = preview.data.matches?.[source.material];
+        const values = materialMatches?.[size] || (source.size === "其他" ? materialMatches?.__other__ : null);
+        const image = preview.imagesByUrl.get(values?.[source.slot]);
+        if (image) return image;
+      }
+      // 自定义数据库版本可以直接保存文件名关键词。按首选名、候选名顺序，
+      // 与 Python 图片匹配逻辑一致，忽略大小写、空格、乘号和全角加号。
+      for (const keyword of [item.primary, ...(item.alternatives || [])]) {
+        const normalized = normalizeImageKeyword(keyword);
+        if (!normalized) continue;
+        const image = preview.data.images.find(candidate => normalizeImageKeyword(candidate.name).includes(normalized));
+        if (image) return image;
+      }
+      return null;
+    }
+
+    function thumbnail(image, extraClass = "") {
+      return `<button type="button" class="thumb-button ${extraClass}" data-image-id="${escapeHtml(image.id)}" aria-label="查看 ${escapeHtml(image.name)}"><img src="${escapeHtml(safeImageUrl(image.url))}" alt="${escapeHtml(image.name)}" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer"><span class="thumb-fallback">加载失败<br>点击查看</span></button>`;
+    }
+
+    function ruleThumbnail(item) {
+      if (item.primary === "留空") return '<span class="thumb-empty">留空</span>';
+      if (preview.loading) return '<span class="thumb-empty">读取中…</span>';
+      if (!preview.data) return '<span class="thumb-empty">待选择 SKC</span>';
+      if (item.source?.size === "其他" && !$("#customSize").value.trim()) return '<span class="thumb-empty">请输入尺寸</span>';
+      const image = matchedImage(item);
+      if (image) return thumbnail(image);
+      return '<span class="thumb-empty missing">未匹配到图片</span>';
+    }
+
+    function attachImageListeners(container) {
+      container.querySelectorAll("img").forEach(img => img.addEventListener("error", () => img.parentElement.classList.add("broken"), { once: true }));
+      container.querySelectorAll("[data-image-id]").forEach(button => button.addEventListener("click", () => {
+        const image = preview.data?.images.find(item => item.id === button.dataset.imageId);
+        if (!image) return;
+        const url = safeImageUrl(image.url);
+        if (!url) return;
+        const data = preview.data;
+        runAction("preview.open", { skc: data.skc, name: image.name }, () => {
+          $("#largeImage").src = url;
+          $("#largeImage").alt = image.name;
+          $("#imageOriginal").href = url;
+          $("#imageCaption").textContent = `${data.skc} · ${image.name} · ${image.size || "未标注尺寸"} · ${image.type}`;
+          $("#imageDialog").showModal();
+        });
+      }));
+    }
+
+    function renderLibrary() {
+      const data = preview.data;
+      $("#imageLibrary").hidden = !data?.images.length;
+      $("#downloadImagesButton").hidden = !data?.images.length;
+      $("#imageGrid").innerHTML = data ? data.images.map(image => `<div class="library-card">${thumbnail(image)}<div class="library-caption"><strong>${escapeHtml(image.name)}</strong><span>${escapeHtml(image.size || "未标注尺寸")} · ${escapeHtml(image.type)}</span></div></div>`).join("") : "";
+      $("#librarySummary").textContent = data ? `${data.skc} · 全部 ${data.images.length} 张可用图片` : "该 SKC 的全部图片";
+      attachImageListeners($("#imageGrid"));
+    }
+
+    $("#downloadImagesButton").addEventListener("click", async event => {
+      event.preventDefault();
+      const skc = preview.data?.skc;
+      if (!skc) return;
+      const button = event.currentTarget;
+      button.disabled = true;
+      try {
+        const response = await fetch(`/api/images.xlsx?skc=${encodeURIComponent(skc)}`, { credentials: "same-origin" });
+        if (!response.ok) throw new Error("下载失败，请重新读取图片后重试。");
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+        const anchor = document.createElement("a");
+        anchor.href = url;
+        anchor.download = `${skc}.xlsx`;
+        anchor.click();
+        URL.revokeObjectURL(url);
+        showToast("Excel 已下载");
+      } catch (error) {
+        showToast(error.message || "下载失败");
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    function setSkcStatus(text, error = false) {
+      $("#skcStatus").textContent = text;
+      $("#skcStatus").classList.toggle("error", error);
+    }
+
+    async function fetchJson(path, signal) {
+      return apiRequest(path, { signal });
+    }
+
+    $("#skcForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if (location.protocol === "file:") {
+        $("#localHelp").hidden = false;
+        setSkcStatus("请通过 Flask 服务地址打开页面后读取数据库图片。", true);
+        return;
+      }
+      const skc = $("#skcInput").value.trim();
+      if (!skc) return;
+      const requestId = ++preview.requestId;
+      preview.controller?.abort();
+      const controller = new AbortController();
+      preview.controller = controller;
+      const timeout = setTimeout(() => controller.abort(), 30000);
+      preview.data = null;
+      preview.imagesByUrl.clear();
+      preview.loading = true;
+      $("#loadImagesButton").disabled = true;
+      setSkcStatus(`正在读取 ${skc} 的图片…`);
+      renderLibrary();
+      renderRules();
+      try {
+        const data = await fetchJson(`/api/images?skc=${encodeURIComponent(skc)}`, controller.signal);
+        if (requestId !== preview.requestId) return;
+        data.images = data.images.filter(image => safeImageUrl(image.url));
+        preview.data = data;
+        preview.imagesByUrl = new Map(data.images.map(image => [image.url, image]));
+        setSkcStatus(data.images.length ? `${data.skc} · 已读取 ${data.images.length} 张图片。展开图片库查看全部，或在下方查看当前尺寸的排列。` : `${data.skc} 没有可用图片：仅显示上传成功、链接非空且未过期的记录。`, !data.images.length);
+      } catch (error) {
+        if (requestId !== preview.requestId) return;
+        setSkcStatus(error.name === "AbortError" ? "读取超时，请检查数据库连接后重试。" : error instanceof TypeError ? "图片管理服务无法连接，请检查服务状态和网络后重试。" : error.message, true);
+      } finally {
+        clearTimeout(timeout);
+        if (requestId === preview.requestId) {
+          preview.loading = false;
+          $("#loadImagesButton").disabled = false;
+          renderLibrary();
+          renderRules();
+        }
+      }
+    });
+
+    let suggestionTimer, suggestionController;
+    $("#skcInput").addEventListener("input", () => {
+      clearTimeout(suggestionTimer);
+      suggestionController?.abort();
+      $("#skcOptions").innerHTML = "";
+      const query = $("#skcInput").value.trim();
+      if (location.protocol === "file:" || query.length < 2) return;
+      suggestionTimer = setTimeout(async () => {
+        const controller = new AbortController();
+        suggestionController = controller;
+        const timer = setTimeout(() => controller.abort(), 20000);
+        try {
+          const data = await fetchJson(`/api/skcs?q=${encodeURIComponent(query)}`, controller.signal);
+          if ($("#skcInput").value.trim() === query) $("#skcOptions").innerHTML = data.skcs.map(skc => `<option value="${escapeHtml(skc)}"></option>`).join("");
+        } catch (_) {
+          // 自动补全失败时仍允许输入完整 SKC，查询按钮显示明确错误。
+        } finally { clearTimeout(timer); }
+      }, 400);
+    });
+
+    $("#customSize").addEventListener("input", renderRules);
+    $("#closeImage").addEventListener("click", () => $("#imageDialog").close());
+    $("#largeImage").addEventListener("error", () => { $("#imageCaption").textContent += " · 图片加载失败，可尝试打开原图或重新读取链接。"; });
+    $("#importButton").addEventListener("click", () => $("#importFile").click());
+    $("#importFile").addEventListener("change", async event => {
+      const file = event.target.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 1_000_000) throw new Error("配置文件超过 1 MB");
+        const imported = migrateState(JSON.parse(await file.text()));
+        if (!confirm("导入配置将替换数据库中所有平台的共享版本，并影响所有登录用户。建议先导出备份，是否继续？")) return;
+        await runAction("config.import", { name: file.name }, () => {
+          state = imported;
+          return "共享配置已导入数据库；旧版格式归入 Amazon 平台。";
+        });
+      } catch (error) { showToast(`导入失败：${error.message}`); }
+      finally { event.target.value = ""; }
+    });
+
+    $("#logoutButton").addEventListener("click", async () => {
+      const button = $("#logoutButton");
+      button.disabled = true;
+      try {
+        await apiRequest("/api/auth/logout", { method: "POST", body: "{}" });
+        requireLogin();
+      } catch (error) { showToast(`退出失败：${error.message}`); }
+      finally { button.disabled = false; }
+    });
+    $("#passwordButton").addEventListener("click", () => {
+      $("#passwordForm").reset();
+      $("#passwordError").textContent = "";
+      $("#passwordDialog").showModal();
+      $("#currentPassword").focus();
+    });
+    $("#cancelPassword").addEventListener("click", () => { $("#passwordDialog").close(); $("#passwordForm").reset(); });
+    $("#passwordDialog").addEventListener("close", () => $("#passwordForm").reset());
+    $("#passwordForm").addEventListener("submit", async event => {
+      event.preventDefault();
+      if ($("#newPassword").value !== $("#confirmPassword").value) {
+        $("#passwordError").textContent = "两次输入的新密码不一致。";
+        return;
+      }
+      $("#savePassword").disabled = true;
+      try {
+        await apiRequest("/api/auth/password", { method: "POST", body: JSON.stringify({ current_password: $("#currentPassword").value, new_password: $("#newPassword").value }) });
+        $("#passwordForm").reset();
+        requireLogin();
+      } catch (error) { $("#passwordError").textContent = error.message; }
+      finally { $("#savePassword").disabled = false; }
+    });
+
+    // 不读取旧的无用户隔离存储。旧配置保留原处，只能通过显式导出、导入迁移。
+    if (location.protocol === "file:") {
+      $("#authLoading").textContent = "管理页面现在需要登录。请启动 Flask 服务，并通过 http://127.0.0.1:8765/ 或已部署的网站地址访问。";
+    } else {
+      checkSession(true);
+      window.addEventListener("focus", () => { if (currentUser) checkSession(); });
+      setInterval(() => { if (currentUser && !document.hidden) checkSession(); }, 60000);
+      window.addEventListener("pagehide", () => document.body.classList.remove("authenticated"));
+      window.addEventListener("pageshow", event => {
+        if (event.persisted) {
+          document.body.classList.remove("authenticated");
+          document.querySelectorAll("dialog[open]").forEach(dialog => dialog.close());
+          location.reload();
+        }
+      });
+    }
+  </script>
+</body>
+</html>
