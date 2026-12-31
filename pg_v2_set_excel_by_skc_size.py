@@ -80,14 +80,25 @@ def normalize_image_name(value: object) -> str:
 
 
 def first_url(rows: pd.DataFrame) -> str:
-    """取得数据集合中的第一个非空图片地址。"""
+    """保留首个有效文件的优先级，同名前缀取最大数字版本。"""
     if rows.empty or "图片地址" not in rows.columns:
         return ""
-    for value in rows["图片地址"].tolist():
+    best, prefix, version = "", None, -1
+    names = rows["文件名"] if "文件名" in rows else [""] * len(rows)
+    for name, value in zip(names, rows["图片地址"]):
         url = normalize_text(value)
-        if url:
-            return url
-    return ""
+        if not url:
+            continue
+        match = re.fullmatch(r"(.+)[-_]V([0-9]+)(?:\.[A-Z0-9]+)?", normalize_image_name(name))
+        if not match:
+            if not best:
+                return url
+            continue
+        if prefix is None:
+            prefix = match[1]
+        if match[1] == prefix and int(match[2]) > version:
+            best, version = url, int(match[2])
+    return best
 
 
 def assign_urls(
@@ -265,7 +276,11 @@ def version_image_values(
                     # 但文件名仍明确包含“白底图2X5”。
             keyword = normalize_image_name(name).replace('封面图', '')
             if keyword:
-                values[slot] = first_url(image_df[normalized_names.str.contains(keyword, regex=False)])
+                terms = [term.strip() for term in keyword.split('&&') if term.strip()]
+                mask = normalized_names.notna()
+                for term in terms:
+                    mask &= normalized_names.str.contains(term, regex=False)
+                values[slot] = first_url(image_df[mask])
             if values[slot]:
                 break
     return values, required_names

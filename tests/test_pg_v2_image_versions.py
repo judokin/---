@@ -78,6 +78,19 @@ class OfflineTestCase(unittest.TestCase):
 
 
 class GenericDatabaseRuleTests(unittest.TestCase):
+    def test_white_swatch_fallback_and_primary_priority(self):
+        rules = empty_rules()
+        rules['样本图片 URL'] = {'primary': '5X7 && 白底 && -V', 'alternatives': ['_白底图_switch.jpg'], 'type': '优先匹配'}
+        name = 'ARC2033-OCHREDOT_ARC2033-OCHREDOT-5X7FT-ALL-白底-V1.jpg'
+        frame = pd.DataFrame([
+            {'文件名': name.replace('5X7', '8X10'), '图片地址': 'wrong'},
+            {'文件名': name, '图片地址': 'v1'},
+            {'文件名': name.replace('V1', 'V3'), '图片地址': 'v3'},
+        ])
+        self.assertEqual(images.version_image_values(frame, rules, '2X3')[0]['样本图片 URL'], 'v3')
+        frame.loc[len(frame)] = ['ARC2033-OCHREDOT_白底图_switch.jpg', 'primary']
+        self.assertEqual(images.version_image_values(frame, rules, '2X3')[0]['样本图片 URL'], 'v3')
+
     def test_metadata_alternatives_and_positions(self):
         frame = typed_image_frame()
         rules = empty_rules()

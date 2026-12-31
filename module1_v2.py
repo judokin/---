@@ -577,7 +577,7 @@ def match_parent_for_single_skc(fields, parent_records, store_name):
 
 def get_table_data(
     material_direction=None, skcs=None, resolve_missing_parent=False, fixed_fields=None,
-    allow_missing_christmas_copy=False,
+    allow_missing_christmas_copy=False, ignore_filter_conditions=False,
 ):
     '''
     父类子类基础数据
@@ -644,13 +644,16 @@ def get_table_data(
         ]
         if resolve_missing_parent:
             conditions = [c for c in conditions if c['field_name'] != '父体SKU']
+        if ignore_filter_conditions:
+            # 过渡数据可能尚未补齐店铺、材质、父体或 NAS 字段；此模式只按 SKC 取记录。
+            conditions = []
         if query_skc:
             conditions.append({
                 "field_name": "SKC",
                 "operator": "is",
                 "value": [query_skc],
             })
-        if material_direction:
+        if material_direction and not ignore_filter_conditions:
             conditions.append({
                 "field_name": "材质方向",
                 "operator": "is",
@@ -887,10 +890,10 @@ def get_table_data(
             if '上架状态（RPA回传）' in items['fields']:
                 print(items['fields']['上架状态（RPA回传）'], 'continue001')
                 continue
-            if 'FBM上架店铺' not in items['fields']:
+            if 'FBM上架店铺' not in items['fields'] and not ignore_filter_conditions:
                 print('continue002')
                 continue
-            else: 
+            elif not ignore_filter_conditions:
                 if glv['gvar_shop_name'] != items['fields']['FBM上架店铺']:
                     print('continue003')
                     continue
@@ -900,9 +903,10 @@ def get_table_data(
                     items['fields']['花型风格'] = ''
                 print("花型风格:", items['fields']['花型风格'])
                 print("SKC:", skc)
-                print("是否FBM测款:", items['fields']['是否FBM测款'])
-                print("图所在NAS盘地址:", items['fields']['图所在NAS盘地址'][0]['text'])
-                print("运营团队分配:", items['fields']['运营团队分配'])
+                print("是否FBM测款:", items['fields'].get('是否FBM测款', ''))
+                nas_field = items['fields'].get('图所在NAS盘地址', '')
+                print("图所在NAS盘地址:", get_feishu_field_text(items['fields'], '图所在NAS盘地址') if nas_field else '')
+                print("运营团队分配:", items['fields'].get('运营团队分配', ''))
                 copy_prefix = '26年圣诞' if glv['材质方向'] == '印花地毯圣诞专用' else glv['材质方向']
                 title_prefix = copy_prefix + (
                     '-Item Name ' if glv['材质方向'] == '仿羊绒厨房垫' else '-商品名称'
@@ -917,14 +921,17 @@ def get_table_data(
                     print(f"商品名称{s_txt}:", items['fields'][f'{s_txt}的标题'])
                     print(f"Item Highlight {s_txt}:", items['fields'][f'{s_txt}的副标题'])
                 
-                if '北美FBM' not in items['fields']['是否FBM测款'] and 'Amazon-US-FBM' not in items['fields']['是否FBM测款']:
+                if (not ignore_filter_conditions and
+                    '北美FBM' not in items['fields']['是否FBM测款'] and
+                    'Amazon-US-FBM' not in items['fields']['是否FBM测款']):
                     print('continue004')
                     continue
                 if '上架状态（RPA回传）' in items['fields']:
                     print(items['fields']['上架状态（RPA回传）'])
                     print('continue005')
                     continue
-                print(timestamp_ms_to_datetime(items['fields']['创建日期']))
+                if items['fields'].get('创建日期'):
+                    print(timestamp_ms_to_datetime(items['fields']['创建日期']))
             except:
                 continue
                 pass
@@ -937,16 +944,17 @@ def get_table_data(
                 skc_datas[skc] = {}
                 skc_datas[skc]['pskc'] = pskc
                 skc_datas[skc]['材质方向'] = glv['材质方向']
-                skc_datas[skc]['创建日期'] = timestamp_ms_to_datetime(items['fields']['创建日期'])
-                skc_datas[skc]['是否FBM测款'] = items['fields']['是否FBM测款']
-                skc_datas[skc]['风格'] = items['fields']['花型风格']
-                skc_datas[skc]['FBM上架店铺'] = items['fields']['FBM上架店铺']
+                created_at = items['fields'].get('创建日期')
+                skc_datas[skc]['创建日期'] = timestamp_ms_to_datetime(created_at) if created_at else ''
+                skc_datas[skc]['是否FBM测款'] = items['fields'].get('是否FBM测款', '')
+                skc_datas[skc]['风格'] = items['fields'].get('花型风格', '')
+                skc_datas[skc]['FBM上架店铺'] = items['fields'].get('FBM上架店铺', glv.get('gvar_shop_name', ''))
                 skc_datas[skc]['record_id'] = items['record_id']
                 skc_datas[skc]['元素'] = rp
                 #import pdb;pdb.set_trace()
 
                 skc_datas[skc]['运营团队'] = []
-                for td in items['fields']['运营团队分配']:
+                for td in items['fields'].get('运营团队分配', []):
                     skc_datas[skc]['运营团队'].append({"id": td['id']})
                 skc_datas[skc]['对应运营'] = []
                 if '对应运营' in items['fields']:
@@ -1926,7 +1934,8 @@ def _generate_single_shop(
     return output_feishu_path
 
 
-def m(test_mode=None, material_direction=None, skc=None, allow_missing_christmas_copy=False):
+def m(test_mode=None, material_direction=None, skc=None, allow_missing_christmas_copy=False,
+      ignore_filter_conditions=False, shop=None):
     """遍历全部店铺，并生成指定材质方向的可处理 SKC。"""
     if test_mode is None:
         test_mode = TEST_MODE
@@ -1960,6 +1969,14 @@ def m(test_mode=None, material_direction=None, skc=None, allow_missing_christmas
         shop_name_list = [original_shop_name]
     if not shop_name_list:
         raise ValueError("gvar_shop_name_list 为空，且未设置 gvar_shop_name")
+    if shop:
+        shop = str(shop).strip()
+        matched_shops = [name for name in shop_name_list if name == shop]
+        if not matched_shops:
+            raise ValueError(
+                f"指定店铺不存在：{shop}；可选店铺：{', '.join(shop_name_list)}"
+            )
+        shop_name_list = matched_shops
 
     mode_name = "测试模式（不写飞书子表）" if test_mode else "正式模式（写飞书子表）"
     material_name = material_direction or "全部材质"
@@ -1985,6 +2002,7 @@ def m(test_mode=None, material_direction=None, skc=None, allow_missing_christmas
                 resolve_missing_parent=single_skc is not None,
                 fixed_fields=fixed_fields,
                 allow_missing_christmas_copy=allow_missing_christmas_copy,
+                ignore_filter_conditions=ignore_filter_conditions,
             )
             matched_skcs = [skc for skc in skcs if skc in shop_skc_datas]
             parent_batches = {}
@@ -2056,8 +2074,11 @@ def get_material_direction_arg(args):
 def main(args=None):
     skc = args.get('skc') if isinstance(args, dict) else getattr(args, 'skc', None)
     allow_missing = args.get('allow_missing_christmas_copy', False) if isinstance(args, dict) else getattr(args, 'allow_missing_christmas_copy', False)
+    ignore_filters = args.get('ignore_filter_conditions', False) if isinstance(args, dict) else getattr(args, 'ignore_filter_conditions', False)
+    shop = args.get('shop') if isinstance(args, dict) else getattr(args, 'shop', None)
     return m(material_direction=get_material_direction_arg(args), skc=skc,
-             allow_missing_christmas_copy=allow_missing)
+             allow_missing_christmas_copy=allow_missing,
+             ignore_filter_conditions=ignore_filters, shop=shop)
 
 
 if __name__ == "__main__":
@@ -2072,6 +2093,9 @@ if __name__ == "__main__":
     parser.add_argument('--skc', help='只处理指定 SKC，不读取 SKCS.txt；父体为空时按风格、店铺、团队匹配')
     parser.add_argument('--allow-missing-christmas-copy', action='store_true',
                         help='仅圣诞模式：文案库未匹配到父体或缺少文案时留空继续')
+    parser.add_argument('--ignore-filter-conditions', action='store_true',
+                        help='过渡数据模式：仅按 SKC 查询，忽略店铺、材质、父体和 NAS 非空筛选')
+    parser.add_argument('--shop', help='只处理指定店铺，需填写完整店铺名称')
     main(parser.parse_args())
     # if not OUT_FILE_RES:
     #     m()
